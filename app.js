@@ -3,8 +3,8 @@
 
   const APP_KEY = "liftlog_v2_data";
   const OLD_APP_KEY = "liftlog_data_v1";
-  const SCHEMA_VERSION = 9;
-  const APP_VERSION = "9.0.0";
+  const SCHEMA_VERSION = 10;
+  const APP_VERSION = "10.0.0";
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -1044,19 +1044,215 @@
   ];
 
   const SUBSTITUTE_LIBRARY = {
-    "Medicine Ball Chest Pass": ["Explosive Push-Up", "Plyometric Push-Up", "Chest Pass to Wall", "Push Press"],
-    "Explosive Push-Up": ["Medicine Ball Chest Pass", "Plyometric Push-Up", "Chest Pass to Wall", "Push Press"],
-    "Plyometric Push-Up": ["Medicine Ball Chest Pass", "Explosive Push-Up", "Chest Pass to Wall", "Push Press"],
-    "Box Jump to Stick": ["Hang Power Snatch", "Power Snatch", "Hang Power Clean", "Broad Jump", "Countermovement Jump"],
-    "Box Jump": ["Hang Power Snatch", "Power Snatch", "Hang Power Clean", "Broad Jump", "Depth Jump"],
-    "Broad Jump": ["Hang Power Clean", "Hang Power Snatch", "Box Jump", "Countermovement Jump", "Power Snatch"],
-    "Hang Power Clean": ["Hang Power Snatch", "Power Clean", "Power Snatch", "High Pull", "Box Jump"],
-    "Hang Power Snatch": ["Hang Power Clean", "Power Snatch", "High Pull", "Box Jump", "Broad Jump"],
+    "Medicine Ball Chest Pass": ["Explosive Push-Up", "Plyometric Push-Up", "Chest Pass to Wall", "Push Press", "Power Clean"],
+    "Explosive Push-Up": ["Medicine Ball Chest Pass", "Plyometric Push-Up", "Chest Pass to Wall", "Push Press", "Power Clean"],
+    "Plyometric Push-Up": ["Medicine Ball Chest Pass", "Explosive Push-Up", "Chest Pass to Wall", "Push Press", "Power Clean"],
+    "Box Jump to Stick": ["Hang Power Snatch", "Power Snatch", "Hang Power Clean", "Power Clean", "Broad Jump", "Countermovement Jump"],
+    "Box Jump": ["Hang Power Snatch", "Power Snatch", "Hang Power Clean", "Power Clean", "Broad Jump", "Depth Jump"],
+    "Broad Jump": ["Hang Power Clean", "Power Clean", "Hang Power Snatch", "Box Jump", "Countermovement Jump", "Power Snatch"],
+    "Power Clean": ["Hang Power Clean", "Hang Power Snatch", "Power Snatch", "Clean High Pull", "Box Jump", "Broad Jump"],
+    "Hang Power Clean": ["Power Clean", "Hang Power Snatch", "Power Snatch", "High Pull", "Box Jump", "Broad Jump"],
+    "Hang Power Snatch": ["Hang Power Clean", "Power Clean", "Power Snatch", "High Pull", "Box Jump", "Broad Jump"],
+    "Power Snatch": ["Hang Power Snatch", "Power Clean", "Hang Power Clean", "High Pull", "Box Jump", "Broad Jump"],
     "Bench Press": ["Incline Bench Press", "Close-Grip Bench Press", "Dumbbell Bench Press", "Push Press"],
     "Back Squat": ["Front Squat", "Box Squat", "Trap Bar Deadlift", "Safety Bar Squat"],
     "Front Squat": ["Back Squat", "Trap Bar Deadlift", "Box Squat", "Safety Bar Squat"],
     "Trap Bar Deadlift": ["Front Squat", "Back Squat", "Box Squat", "Safety Bar Squat"],
     "Push Press": ["Bench Press", "Incline Bench Press", "Close-Grip Bench Press", "Dumbbell Bench Press"]
+  };
+
+  const PREP_PROGRAMS = {
+    warmup: [
+      {
+        id: "upper-weight-room",
+        title: "Upper Weight-Room Warm-Up",
+        description: "The upper-body structure you provided, organized into a guided pre-lift sequence.",
+        tags: ["Upper", "Shoulders", "Pressing"],
+        steps: [
+          { name: "Jump Rope — Moving Feet", duration: 15, cue: "Stay light and let the feet move naturally." },
+          { name: "Arm Circles — Forward", duration: 15, cue: "Start small and gradually make the circles larger." },
+          { name: "Arm Circles — Backward", duration: 15, cue: "Keep the ribs down and shoulders relaxed." },
+          { name: "Jumping Jacks — Normal", duration: 15, cue: "Easy rhythm; do not turn this into conditioning." },
+          { name: "Jumping Jacks — Forward & Back", duration: 15, cue: "Split the feet forward and backward while the arms move." },
+          { name: "Frog Squats", duration: 25, dosage: "5 reps", cue: "Sit deep, open the hips, then stand tall." },
+          { name: "Rocking Plank Circles — Clockwise", duration: 15, cue: "Circle through the shoulders while keeping the trunk braced." },
+          { name: "Rocking Plank Circles — Counterclockwise", duration: 15, cue: "Use a smooth circle and stay controlled." },
+          { name: "4-Way Hand Slide — Right", duration: 20, dosage: "0° · 90° · 180° · 270°", cue: "Reach the right hand in four directions without twisting hard." },
+          { name: "4-Way Hand Slide — Left", duration: 20, dosage: "0° · 90° · 180° · 270°", cue: "Keep the supporting shoulder active." },
+          { name: "Push-Up Pattern", duration: 45, dosage: "10 total", cue: "2 wide, 2 narrow, 2 right-forward/left-back, 2 left-forward/right-back, 2 normal." },
+          { name: "Criss-Cross Jumps", duration: 15, cue: "Quick feet with a quiet landing." },
+          { name: "Line Steps — Forward & Back", duration: 15, cue: "Stay on the balls of the feet and move quickly." }
+        ]
+      },
+      {
+        id: "lower-weight-room",
+        title: "Lower Weight-Room Warm-Up",
+        description: "The lower-body structure you provided, with hips, ankles, landing positions, and quick feet.",
+        tags: ["Lower", "Squat", "Hips"],
+        steps: [
+          { name: "Jump Rope — Moving Feet", duration: 15, cue: "Stay light and relaxed." },
+          { name: "Leg Swing Right — Forward & Back", duration: 15, cue: "Hold support and move from the hip." },
+          { name: "Leg Swing Left — Forward & Back", duration: 15, cue: "Keep the torso tall." },
+          { name: "Leg Swing Right — Side to Side", duration: 15, cue: "Sweep across the body without forcing range." },
+          { name: "Leg Swing Left — Side to Side", duration: 15, cue: "Keep the standing foot rooted." },
+          { name: "4-Way Lunges — Right", duration: 30, dosage: "0° · 90° · 180° · 270°", cue: "Reach forward, lateral, backward, and across with control." },
+          { name: "4-Way Lunges — Left", duration: 30, dosage: "0° · 90° · 180° · 270°", cue: "Push through the whole foot to return." },
+          { name: "4-Count Squats", duration: 35, dosage: "5 reps", cue: "Hinge, arms out, squat and rock briefly, then push to stand." },
+          { name: "High-Knee Sprint in Place", duration: 15, cue: "Fast contacts and tall posture." },
+          { name: "Heel-Lift Sprint in Place", duration: 15, cue: "Quick rhythm; bring the heels up naturally." },
+          { name: "Hop to Drop", duration: 20, dosage: "2 reps", cue: "Land in an athletic position and hold." },
+          { name: "Hop to Drop — Right Leg", duration: 20, dosage: "2 reps", cue: "Own the landing before standing." },
+          { name: "Hop to Drop — Left Leg", duration: 20, dosage: "2 reps", cue: "Keep the knee tracking over the foot." },
+          { name: "Hop to Lunge Drop", duration: 25, dosage: "2 reps", cue: "Land softly in a split stance." },
+          { name: "Side-to-Side Jumps", duration: 15, cue: "Small, quick contacts over an imaginary line." },
+          { name: "Forward-Back Jumps", duration: 15, cue: "Stay springy and quiet." }
+        ]
+      },
+      {
+        id: "plyometric-primer",
+        title: "Plyometric Primer",
+        description: "Raises temperature, prepares landing positions, and builds from low contacts to a few crisp jumps.",
+        tags: ["Plyometric", "Speed", "Landing"],
+        steps: [
+          { name: "Easy Jump Rope", duration: 30, cue: "Relaxed rhythm and low contacts." },
+          { name: "Ankle Pogo Hops", duration: 20, cue: "Stiff ankles, small bounce, quiet feet." },
+          { name: "Line Hops — Forward & Back", duration: 20, cue: "Quick contacts with minimal knee bend." },
+          { name: "Line Hops — Side to Side", duration: 20, cue: "Keep the hips centered." },
+          { name: "Power Skips", duration: 25, cue: "Drive one knee and the opposite arm upward." },
+          { name: "Bodyweight Squat to Calf Raise", duration: 30, dosage: "6 reps", cue: "Smooth squat, then finish tall through the ankles." },
+          { name: "Snap-Down to Stick", duration: 30, dosage: "4 reps", cue: "Drop into an athletic landing and freeze." },
+          { name: "Countermovement Jump to Stick", duration: 35, dosage: "3 reps", cue: "Full reset between jumps; quality over fatigue." },
+          { name: "Lateral Bound to Stick", duration: 40, dosage: "2 each side", cue: "Cover comfortable distance and control the landing." },
+          { name: "Practice Jump at 70–80%", duration: 35, dosage: "2 reps", cue: "Use the pattern from today’s first exercise without chasing max height." }
+        ]
+      },
+      {
+        id: "dynamic-throwing",
+        title: "Dynamic Throwing Warm-Up",
+        description: "A full-body dynamic sequence for discus, shot put, hammer, weight throw, or medicine-ball practice.",
+        tags: ["Throws", "Dynamic", "Rotation"],
+        steps: [
+          { name: "Light Jog or Skips", duration: 30, cue: "Easy pace; raise temperature without fatigue." },
+          { name: "Arm Circles — Forward", duration: 15, cue: "Build from small to large circles." },
+          { name: "Arm Circles — Backward", duration: 15, cue: "Keep the ribs stacked." },
+          { name: "Cross-Body Arm Swings", duration: 20, cue: "Open the upper back and chest." },
+          { name: "Walking Lunge with Overhead Reach", duration: 35, cue: "Long posture and controlled steps." },
+          { name: "Lateral Lunge Shifts", duration: 30, cue: "Sit into one hip while the opposite leg stays long." },
+          { name: "Inchworm to Scapular Push-Up", duration: 35, cue: "Move slowly through the shoulders and hamstrings." },
+          { name: "Standing Thoracic Rotations", duration: 25, cue: "Rotate through the upper back, not only the arms." },
+          { name: "Hip Turns and Pivots", duration: 25, cue: "Let the feet turn while the hips lead." },
+          { name: "Power-Position Rotations", duration: 30, dosage: "4 each direction", cue: "Stay balanced over the middle of the feet." },
+          { name: "Dry Entry or South African Rhythm", duration: 40, dosage: "3–4 reps", cue: "Smooth rhythm at about 60–70% speed." },
+          { name: "Progressive Shadow Throws", duration: 45, dosage: "3 reps", cue: "Build each rep slightly faster while staying technically clean." }
+        ]
+      }
+    ],
+    cooldown: [
+      {
+        id: "upper-mobility",
+        title: "Upper-Body Mobility Reset",
+        description: "A short shoulder, chest, lat, and upper-back cooldown after pressing or pulling.",
+        tags: ["Upper", "Shoulders", "Recovery"],
+        steps: [
+          { name: "Easy Walk and Nasal Breathing", duration: 45, cue: "Let the heart rate come down." },
+          { name: "Doorway Pec Stretch — Right", duration: 30, cue: "Gentle tension across the chest; do not force the shoulder." },
+          { name: "Doorway Pec Stretch — Left", duration: 30, cue: "Keep the ribs down." },
+          { name: "Bench Lat Stretch", duration: 40, cue: "Sit the hips back and breathe into the upper back." },
+          { name: "Cross-Body Shoulder Stretch — Right", duration: 30, cue: "Pull from above the elbow." },
+          { name: "Cross-Body Shoulder Stretch — Left", duration: 30, cue: "Keep the shoulder away from the ear." },
+          { name: "Child’s Pose with Side Reach", duration: 45, cue: "Spend half the time reaching each direction." },
+          { name: "Slow Thoracic Rotations", duration: 40, cue: "Move through a comfortable range." }
+        ]
+      },
+      {
+        id: "lower-mobility",
+        title: "Lower-Body Mobility Reset",
+        description: "Brings the heart rate down and restores comfortable hip, quad, hamstring, and calf range.",
+        tags: ["Lower", "Hips", "Recovery"],
+        steps: [
+          { name: "Easy Walk and Nasal Breathing", duration: 60, cue: "Relax the shoulders and slow the breathing." },
+          { name: "Half-Kneeling Hip-Flexor Stretch — Right", duration: 35, cue: "Tuck the pelvis slightly before shifting forward." },
+          { name: "Half-Kneeling Hip-Flexor Stretch — Left", duration: 35, cue: "Stay tall rather than arching the back." },
+          { name: "Hamstring Stretch — Right", duration: 35, cue: "Hinge forward with a long spine." },
+          { name: "Hamstring Stretch — Left", duration: 35, cue: "Use a mild stretch, not pain." },
+          { name: "Figure-Four Glute Stretch — Right", duration: 35, cue: "Breathe and let the hip relax." },
+          { name: "Figure-Four Glute Stretch — Left", duration: 35, cue: "Keep the foot relaxed." },
+          { name: "Calf Stretch — Right", duration: 30, cue: "Keep the heel down." },
+          { name: "Calf Stretch — Left", duration: 30, cue: "Point the toes forward." },
+          { name: "Deep Squat Breathing", duration: 45, cue: "Hold support if needed and take slow breaths." }
+        ]
+      },
+      {
+        id: "full-body-recovery",
+        title: "Full-Body Recovery",
+        description: "A balanced cooldown for full-body lifting, conditioning, or days when everything needs a little work.",
+        tags: ["Full Body", "Breathing", "Recovery"],
+        steps: [
+          { name: "Easy Walk", duration: 60, cue: "Gradually bring the effort down." },
+          { name: "90/90 Breathing", duration: 60, cue: "Slow inhale, longer exhale, ribs settling down." },
+          { name: "World’s Greatest Stretch — Right", duration: 40, cue: "Lunge, rotate gently, and breathe." },
+          { name: "World’s Greatest Stretch — Left", duration: 40, cue: "Keep the front foot planted." },
+          { name: "Child’s Pose with Lat Reach", duration: 45, cue: "Reach long through both sides." },
+          { name: "Supine Figure Four — Right", duration: 35, cue: "Relax the neck and jaw." },
+          { name: "Supine Figure Four — Left", duration: 35, cue: "Use gentle pressure." },
+          { name: "Open Book Rotation — Right", duration: 35, cue: "Follow the hand with the eyes." },
+          { name: "Open Book Rotation — Left", duration: 35, cue: "Keep the knees stacked." }
+        ]
+      },
+      {
+        id: "thrower-shoulder-tspine",
+        title: "Thrower Shoulder + T-Spine",
+        description: "Post-practice recovery for the shoulders, chest, lats, and upper-back rotation used by throwers.",
+        tags: ["Throws", "Shoulder", "T-Spine"],
+        steps: [
+          { name: "Easy Walk and Shakeout", duration: 60, cue: "Relax the hands, jaw, and shoulders." },
+          { name: "Cross-Body Shoulder Stretch — Throwing Side", duration: 35, cue: "Gentle pressure above the elbow." },
+          { name: "Cross-Body Shoulder Stretch — Opposite Side", duration: 35, cue: "Keep the shoulder blade down." },
+          { name: "Wall Lat Stretch — Right", duration: 35, cue: "Sit the hips back and breathe." },
+          { name: "Wall Lat Stretch — Left", duration: 35, cue: "Avoid twisting." },
+          { name: "Open Book Rotation — Right", duration: 40, cue: "Move slowly and keep the knees together." },
+          { name: "Open Book Rotation — Left", duration: 40, cue: "Exhale into the end position." },
+          { name: "Forearm Flexor Stretch — Right", duration: 25, cue: "Keep the elbow soft." },
+          { name: "Forearm Flexor Stretch — Left", duration: 25, cue: "Use light tension." },
+          { name: "Child’s Pose Breathing", duration: 60, cue: "Take slow breaths into the back of the ribs." }
+        ]
+      },
+      {
+        id: "hip-ankle-mobility",
+        title: "Hip + Ankle Mobility",
+        description: "A focused reset after squatting, jumping, sprinting, or throwing.",
+        tags: ["Hips", "Ankles", "Lower"],
+        steps: [
+          { name: "Knee-to-Wall Ankle Rocks — Right", duration: 35, cue: "Keep the heel planted and knee tracking over the toes." },
+          { name: "Knee-to-Wall Ankle Rocks — Left", duration: 35, cue: "Use a smooth range." },
+          { name: "Adductor Rock-Back — Right", duration: 35, cue: "Keep the long leg planted." },
+          { name: "Adductor Rock-Back — Left", duration: 35, cue: "Hinge back without rounding hard." },
+          { name: "90/90 Hip Switches", duration: 45, cue: "Rotate under control." },
+          { name: "Half-Kneeling Hip-Flexor Stretch — Right", duration: 35, cue: "Squeeze the back-leg glute lightly." },
+          { name: "Half-Kneeling Hip-Flexor Stretch — Left", duration: 35, cue: "Stay tall." },
+          { name: "Supported Deep Squat", duration: 60, cue: "Shift gently side to side and breathe." }
+        ]
+      },
+      {
+        id: "guided-static-stretch",
+        title: "Guided Static Stretch",
+        description: "A simple full-body stretching sequence for after training, never before explosive work.",
+        tags: ["Stretching", "Full Body", "Easy"],
+        steps: [
+          { name: "Standing Calf Stretch — Right", duration: 30, cue: "Heel down and toes forward." },
+          { name: "Standing Calf Stretch — Left", duration: 30, cue: "Keep the back knee comfortable." },
+          { name: "Standing Quad Stretch — Right", duration: 30, cue: "Keep the knees close and ribs down." },
+          { name: "Standing Quad Stretch — Left", duration: 30, cue: "Hold support if balance is difficult." },
+          { name: "Hamstring Stretch — Right", duration: 35, cue: "Hinge at the hips." },
+          { name: "Hamstring Stretch — Left", duration: 35, cue: "Stop at mild tension." },
+          { name: "Half-Kneeling Hip-Flexor Stretch — Right", duration: 35, cue: "Tuck the pelvis slightly." },
+          { name: "Half-Kneeling Hip-Flexor Stretch — Left", duration: 35, cue: "Do not force the low back." },
+          { name: "Doorway Chest Stretch", duration: 40, cue: "Use a comfortable shoulder angle." },
+          { name: "Cross-Body Shoulder Stretch", duration: 40, cue: "Split the time evenly between sides." },
+          { name: "Child’s Pose", duration: 60, cue: "Finish with slow breathing." }
+        ]
+      }
+    ]
   };
 
   function parseSubstituteNames(value) {
@@ -1310,7 +1506,7 @@
 
   function defaultSettings() {
     return {
-      unit: "lb", theme: "system", defaultRestSeconds: 120, autoStartRest: true,
+      unit: "lb", theme: "system", defaultRestSeconds: 120, autoStartRest: true, autoShowWarmup: true,
       difficultyTracking: true, autoWeightSuggestions: true, trainingMode: "work", venueMode: "outdoor",
       customScheduleEnabled: false, customWeek: defaultCustomWeek()
     };
@@ -1338,18 +1534,33 @@
     return { id: set.id || uid(), type: set.type || "working", weight: set.weight ?? "", reps: set.reps ?? "", targetReps: set.targetReps ?? "", difficulty: set.difficulty || difficultyFromRpe(set.rpe), rpe: set.rpe ?? "", done: Boolean(set.done) };
   }
 
+  function normalizeSessionPrep(workout = {}) {
+    const legacySession = workout.trainingStartedAt === undefined;
+    const trainingStartedAt = legacySession ? (workout.startedAt || "") : (workout.trainingStartedAt || "");
+    return {
+      trainingStartedAt,
+      prepStatus: workout.prepStatus || (trainingStartedAt ? "skipped" : "pending"),
+      recommendedWarmupId: workout.recommendedWarmupId || "",
+      warmupProgramId: workout.warmupProgramId || "",
+      warmupCompletedAt: workout.warmupCompletedAt || "",
+      cooldownProgramId: workout.cooldownProgramId || "",
+      cooldownCompletedAt: workout.cooldownCompletedAt || ""
+    };
+  }
+
   function normalizeWorkout(workout) {
     const sessionType = workout.sessionType || (Array.isArray(workout.blocks) ? "throws" : "lift");
+    const prep = normalizeSessionPrep(workout);
     if (sessionType === "throws") {
       return {
-        ...workout, sessionType: "throws", id: workout.id || uid(), blocks: (workout.blocks || []).map(block => ({
+        ...workout, ...prep, sessionType: "throws", id: workout.id || uid(), blocks: (workout.blocks || []).map(block => ({
           ...block, id: block.id || uid(), targetMin: number(block.targetMin) || 4, targetMax: number(block.targetMax) || 8,
           attempts: (block.attempts || []).map(attempt => ({ id: attempt.id || uid(), mark: attempt.mark ?? "", result: attempt.result || "clean", quality: attempt.quality || "", note: attempt.note || "", done: Boolean(attempt.done) }))
         }))
       };
     }
     return {
-      ...workout, sessionType: "lift", id: workout.id || uid(), exercises: (workout.exercises || []).map(exercise => {
+      ...workout, ...prep, sessionType: "lift", id: workout.id || uid(), exercises: (workout.exercises || []).map(exercise => {
         const substitutes = normalizeSubstituteOptions(exercise);
         return { ...exercise, ...substitutes, id: exercise.id || uid(), sets: (exercise.sets || []).map(normalizeSet) };
       })
@@ -1425,8 +1636,9 @@
   const runtime = {
     view: "home", workout: null, workoutTick: null, templateDraft: null,
     exercisePickerMode: "workout", exercisePickerQuery: "", exercisePickerCategory: "All", planSearchQuery: "", planCategory: "All",
-    recommendedTemplateId: null,
-    timer: { duration: state.settings.defaultRestSeconds, remaining: state.settings.defaultRestSeconds, running: false, endAt: 0, interval: null }
+    recommendedTemplateId: null, lastCompletedSession: null,
+    timer: { duration: state.settings.defaultRestSeconds, remaining: state.settings.defaultRestSeconds, running: false, endAt: 0, interval: null },
+    prep: { kind: "warmup", programId: "", stepIndex: 0, duration: 0, remaining: 0, running: false, endAt: 0, interval: null, completed: false, sessionLinked: false, linkedSessionId: "" }
   };
   let saveTimer = null;
 
@@ -1860,12 +2072,12 @@
   function createSet(type = "working", targetReps = "") { return { id: uid(), type, weight: "", reps: "", targetReps, difficulty: "", done: false }; }
   function newLift(name = "Workout") {
     const now = new Date(), readiness = latestReadiness();
-    return { id: uid(), sessionType: "lift", name, date: localDate(now), startTime: localTime(now), endTime: "", startedAt: now.toISOString(), updatedAt: now.toISOString(), durationSec: 0,
+    return { id: uid(), sessionType: "lift", name, date: localDate(now), startTime: localTime(now), endTime: "", startedAt: now.toISOString(), trainingStartedAt: "", prepStatus: "pending", recommendedWarmupId: "", warmupProgramId: "", warmupCompletedAt: "", cooldownProgramId: "", cooldownCompletedAt: "", updatedAt: now.toISOString(), durationSec: 0,
       bodyWeight: "", sleep: readiness?.sleep || "", energy: readiness?.energy || "", soreness: readiness?.soreness || "", readinessScore: readiness?.score ?? "", notes: "", exercises: [] };
   }
   function newPractice(name = "Throws Practice") {
     const now = new Date(), readiness = latestReadiness();
-    return { id: uid(), sessionType: "throws", name, date: localDate(now), startTime: localTime(now), endTime: "", startedAt: now.toISOString(), updatedAt: now.toISOString(), durationSec: 0,
+    return { id: uid(), sessionType: "throws", name, date: localDate(now), startTime: localTime(now), endTime: "", startedAt: now.toISOString(), trainingStartedAt: "", prepStatus: "pending", recommendedWarmupId: "dynamic-throwing", warmupProgramId: "", warmupCompletedAt: "", cooldownProgramId: "", cooldownCompletedAt: "", updatedAt: now.toISOString(), durationSec: 0,
       implement: state.settings.venueMode === "indoor" ? "Weight Throw" : "Discus", venue: state.settings.venueMode, markUnit: "ft", conditions: "", readinessScore: readiness?.score ?? "", notes: "", blocks: [] };
   }
   function exerciseRecord(exercise, prescription = null) {
@@ -1885,30 +2097,166 @@
     return { id: uid(), name: block.name || "Throw block", implement: block.implement || "Mixed", targetMin: min, targetMax: max, cue: block.cue || "", optional: Boolean(block.optional), attempts: Array.from({ length: min }, attemptRecord) };
   }
 
-  function beginSession(session) {
-    runtime.workout = normalizeWorkout(session); state.draft = runtime.workout; saveState(true); startWorkoutClock(); closeModal(); switchView("train"); renderTrain();
+  function prepPrograms(kind = "warmup") {
+    return PREP_PROGRAMS[kind] || [];
   }
+
+  function findPrepProgram(kind, programId) {
+    return prepPrograms(kind).find(program => program.id === programId) || null;
+  }
+
+  function prepProgramDuration(program) {
+    return (program?.steps || []).reduce((total, step) => total + number(step.duration), 0);
+  }
+
+  function sessionExerciseText(session) {
+    if (!session) return "";
+    const content = session.sessionType === "throws"
+      ? (session.blocks || []).map(block => `${block.name || ""} ${block.implement || ""}`).join(" ")
+      : (session.exercises || []).map(exercise => `${exercise.name || ""} ${exercise.category || ""}`).join(" ");
+    return `${session.name || ""} ${content}`.toLowerCase();
+  }
+
+  function recommendWarmup(session = runtime.workout) {
+    if (!session) return "dynamic-throwing";
+    if (session.sessionType === "throws") return "dynamic-throwing";
+    const name = String(session.name || "").toLowerCase();
+    const text = sessionExerciseText(session);
+    if (/plyometric|plyometrics|jump session|speed session/.test(name)) return "plyometric-primer";
+    if (/\bupper\b|bench|chest|back \+ biceps|shoulder/.test(name)) return "upper-weight-room";
+    if (/\blower\b|leg day|squat day|deadlift day/.test(name)) return "lower-weight-room";
+    if (/full body|conditioning|medicine.ball|throws med.ball/.test(name)) return "dynamic-throwing";
+    const upperMatches = text.match(/bench|press|row|pull|curl|tricep|shoulder|chest|lat|dip|push-up/g) || [];
+    const lowerMatches = text.match(/squat|deadlift|lunge|leg|hamstring|calf|hip thrust|clean|snatch|jump|bound|step-up/g) || [];
+    const plyoMatches = text.match(/box jump|broad jump|depth jump|bound|plyometric|pogo|sprint/g) || [];
+    if (plyoMatches.length >= 3 && lowerMatches.length <= plyoMatches.length + 1) return "plyometric-primer";
+    if (upperMatches.length > lowerMatches.length) return "upper-weight-room";
+    if (lowerMatches.length) return "lower-weight-room";
+    return "dynamic-throwing";
+  }
+
+  function recommendCooldown(session = runtime.workout || runtime.lastCompletedSession) {
+    if (!session) return "full-body-recovery";
+    if (session.sessionType === "throws") return "thrower-shoulder-tspine";
+    const warmupId = session.recommendedWarmupId || recommendWarmup(session);
+    if (warmupId === "upper-weight-room") return "upper-mobility";
+    if (warmupId === "lower-weight-room" || warmupId === "plyometric-primer") return "lower-mobility";
+    return "full-body-recovery";
+  }
+
+  function ensureSessionPrep(session) {
+    if (!session) return;
+    session.recommendedWarmupId = session.recommendedWarmupId || recommendWarmup(session);
+    if (!session.trainingStartedAt && !["completed", "skipped"].includes(session.prepStatus)) session.prepStatus = "pending";
+  }
+
+  function sessionClockStart(session) {
+    if (!session) return null;
+    const value = session.trainingStartedAt || (session.prepStatus === "pending" ? "" : session.startedAt);
+    if (!value) return null;
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? null : date;
+  }
+
+  function sessionElapsedSeconds(session) {
+    const startDate = sessionClockStart(session);
+    return startDate ? Math.max(0, (Date.now() - startDate.getTime()) / 1000) : 0;
+  }
+
+  function renderSessionPrepBanner() {
+    if (!runtime.workout) return;
+    ensureSessionPrep(runtime.workout);
+    const target = runtime.workout.sessionType === "throws" ? $("#practicePrepBanner") : $("#liftPrepBanner");
+    if (!target) return;
+    if (runtime.workout.trainingStartedAt) {
+      target.innerHTML = "";
+      target.hidden = true;
+      return;
+    }
+    const program = findPrepProgram("warmup", runtime.workout.recommendedWarmupId) || prepPrograms("warmup")[0];
+    const ready = runtime.workout.prepStatus === "completed";
+    target.hidden = false;
+    target.innerHTML = `<article class="card session-prep-banner ${ready ? "ready" : "pending"}">
+      <div class="session-prep-copy">
+        <span class="prep-status-icon">${ready ? "✓" : "⚡"}</span>
+        <div>
+          <p class="eyebrow">${ready ? "WARM-UP COMPLETE" : "BEFORE THE SESSION"}</p>
+          <h2>${ready ? "Ready to begin" : escapeHtml(program?.title || "Choose a warm-up")}</h2>
+          <p class="muted small">${ready ? "Start the session clock when you are ready for the first lift or throw." : `Recommended automatically · ${formatDuration(prepProgramDuration(program))}`}</p>
+        </div>
+      </div>
+      <div class="session-prep-actions">
+        ${ready
+          ? `<button class="button primary" data-action="prep-start-session">Start ${runtime.workout.sessionType === "throws" ? "practice" : "lift"}</button><button class="button secondary" data-action="open-warmup">Review warm-up</button>`
+          : `<button class="button primary" data-action="open-warmup">Begin warm-up</button><button class="button secondary" data-action="prep-skip-session">Skip and start</button>`}
+      </div>
+    </article>`;
+  }
+
+  function beginTrainingSession(skipped = false) {
+    if (!runtime.workout) return;
+    const now = new Date();
+    if (!runtime.workout.trainingStartedAt) {
+      runtime.workout.trainingStartedAt = now.toISOString();
+      runtime.workout.startTime = localTime(now);
+    }
+    if (skipped) runtime.workout.prepStatus = "skipped";
+    else if (runtime.workout.prepStatus !== "completed") runtime.workout.prepStatus = runtime.workout.warmupCompletedAt ? "completed" : "skipped";
+    runtime.workout.updatedAt = now.toISOString();
+    state.draft = runtime.workout;
+    saveState(true);
+    startWorkoutClock();
+    closePrepDrawer();
+    renderTrain();
+    toast(`${runtime.workout.sessionType === "throws" ? "Practice" : "Workout"} started.`, "good");
+  }
+
+  function beginSession(session) {
+    runtime.workout = normalizeWorkout(session);
+    ensureSessionPrep(runtime.workout);
+    state.draft = runtime.workout;
+    saveState(true);
+    startWorkoutClock();
+    closeModal();
+    switchView("train");
+    renderTrain();
+    if (!runtime.workout.trainingStartedAt && runtime.workout.prepStatus === "pending" && state.settings.autoShowWarmup) {
+      setTimeout(() => openRecommendedWarmup(), 80);
+    }
+  }
+
   function startBlankWorkout() {
     const start = () => beginSession(newLift("Workout"));
     if (state.draft && !runtime.workout) openConfirmModal("Replace saved draft?", "Starting a new lift will replace the current draft.", start, "Replace draft"); else start();
   }
+
   function startBlankPractice() {
-    const practice = newPractice(); practice.blocks = [practiceBlockRecord({ name: "Power throws", implement: practice.implement, targetMin: 4, targetMax: 8, cue: "Choose one technical cue" })];
+    const practice = newPractice();
+    practice.blocks = [practiceBlockRecord({ name: "Power throws", implement: practice.implement, targetMin: 4, targetMax: 8, cue: "Choose one technical cue" })];
     const start = () => beginSession(practice);
     if (state.draft && !runtime.workout) openConfirmModal("Replace saved draft?", "Starting a new practice will replace the current draft.", start, "Replace draft"); else start();
   }
-  function resumeDraft() { if (state.draft) beginSession(state.draft); }
+
+  function resumeDraft() {
+    if (state.draft) beginSession(state.draft);
+  }
+
   function startTemplate(templateId) {
     const template = state.templates.find(item => item.id === templateId); if (!template) return;
     let session;
     if (template.sessionType === "throws") {
-      session = newPractice(template.name); session.implement = template.implement || session.implement; session.venue = template.venue || state.settings.venueMode; session.blocks = (template.blocks || []).map(practiceBlockRecord);
+      session = newPractice(template.name);
+      session.implement = template.implement || session.implement;
+      session.venue = template.venue || state.settings.venueMode;
+      session.blocks = (template.blocks || []).map(practiceBlockRecord);
     } else {
-      session = newLift(template.name); session.exercises = (template.exercises || []).map(item => {
+      session = newLift(template.name);
+      session.exercises = (template.exercises || []).map(item => {
         const exercise = state.exercises.find(entry => entry.id === item.exerciseId) || findExerciseByNameIn(state.exercises, item.exerciseName) || { id: uid(), name: item.exerciseName || "Exercise", category: "Custom" };
         return exerciseRecord(exercise, item);
       });
     }
+    session.recommendedWarmupId = recommendWarmup(session);
     const start = () => beginSession(session);
     if (state.draft && !runtime.workout) openConfirmModal("Replace saved draft?", "Starting this session will replace your saved draft.", start, "Start session"); else start();
   }
@@ -1917,40 +2265,64 @@
     clearInterval(runtime.workoutTick);
     runtime.workoutTick = setInterval(() => {
       if (!runtime.workout || runtime.view !== "train") return;
-      const elapsed = Math.max(0, (Date.now() - new Date(runtime.workout.startedAt).getTime()) / 1000);
       const target = runtime.workout.sessionType === "throws" ? $("#practiceDurationDisplay") : $("#workoutDurationDisplay");
-      if (target) target.value = formatDuration(elapsed);
+      if (target) target.value = formatDuration(sessionElapsedSeconds(runtime.workout));
     }, 1000);
   }
+
   function autosaveSession() {
     if (!runtime.workout) return;
-    runtime.workout.updatedAt = new Date().toISOString(); state.draft = runtime.workout; saveState();
+    runtime.workout.updatedAt = new Date().toISOString();
+    state.draft = runtime.workout;
+    saveState();
     if (runtime.workout.sessionType === "throws") renderPracticeSummary(); else renderWorkoutSummary();
   }
 
   function renderTrain() {
     const active = Boolean(runtime.workout), isThrows = active && runtime.workout.sessionType === "throws";
-    $("#trainEmptyState").hidden = active; $("#activeWorkoutArea").hidden = !active || isThrows; $("#activeThrowPracticeArea").hidden = !active || !isThrows;
-    $("#headerTitle").textContent = isThrows ? "Throws Practice" : "Workout"; $("#headerEyebrow").textContent = active ? "SESSION IN PROGRESS" : `LIFTLOG V${APP_VERSION}`;
+    $("#trainEmptyState").hidden = active;
+    $("#activeWorkoutArea").hidden = !active || isThrows;
+    $("#activeThrowPracticeArea").hidden = !active || !isThrows;
+    $("#headerTitle").textContent = isThrows ? "Throws Practice" : "Workout";
+    $("#headerEyebrow").textContent = active ? (runtime.workout.trainingStartedAt ? "SESSION IN PROGRESS" : "WARM-UP / PREP") : `LIFTLOG V${APP_VERSION}`;
     if (!active) return;
+    ensureSessionPrep(runtime.workout);
     if (isThrows) renderPractice(); else renderLift();
+    renderSessionPrepBanner();
+    updatePrepHeader();
   }
 
   function renderLift() {
     const workout = runtime.workout;
-    $("#workoutNameInput").value = workout.name || ""; $("#workoutDateInput").value = workout.date || localDate(); $("#workoutStartInput").value = workout.startTime || localTime();
-    $("#bodyWeightInput").value = workout.bodyWeight || ""; $("#sleepInput").value = workout.sleep || ""; $("#energyInput").value = workout.energy || ""; $("#sorenessInput").value = workout.soreness || ""; $("#workoutNotesInput").value = workout.notes || "";
-    $("#workoutDurationDisplay").value = formatDuration((Date.now() - new Date(workout.startedAt).getTime()) / 1000);
-    renderPowerSessionGuide(); renderActiveExercises(); renderWorkoutSummary();
+    $("#workoutNameInput").value = workout.name || "";
+    $("#workoutDateInput").value = workout.date || localDate();
+    $("#workoutStartInput").value = workout.startTime || localTime();
+    $("#bodyWeightInput").value = workout.bodyWeight || "";
+    $("#sleepInput").value = workout.sleep || "";
+    $("#energyInput").value = workout.energy || "";
+    $("#sorenessInput").value = workout.soreness || "";
+    $("#workoutNotesInput").value = workout.notes || "";
+    $("#workoutDurationDisplay").value = formatDuration(sessionElapsedSeconds(workout));
+    renderPowerSessionGuide();
+    renderActiveExercises();
+    renderWorkoutSummary();
   }
 
   function renderPractice() {
     const practice = runtime.workout;
-    $("#practiceNameInput").value = practice.name || ""; $("#practiceDateInput").value = practice.date || localDate(); $("#practiceStartInput").value = practice.startTime || localTime();
-    $("#practiceImplementInput").value = practice.implement || "Mixed"; $("#practiceVenueInput").value = practice.venue || state.settings.venueMode; $("#practiceMarkUnitInput").value = practice.markUnit || "ft";
-    $("#practiceConditionsInput").value = practice.conditions || ""; $("#practiceNotesInput").value = practice.notes || ""; $("#practiceReadinessDisplay").value = practice.readinessScore !== "" ? `${practice.readinessScore}/100` : "Not checked";
-    $("#practiceDurationDisplay").value = formatDuration((Date.now() - new Date(practice.startedAt).getTime()) / 1000);
-    renderThrowBlocks(); renderPracticeSummary(); renderPracticeCoach();
+    $("#practiceNameInput").value = practice.name || "";
+    $("#practiceDateInput").value = practice.date || localDate();
+    $("#practiceStartInput").value = practice.startTime || localTime();
+    $("#practiceImplementInput").value = practice.implement || "Mixed";
+    $("#practiceVenueInput").value = practice.venue || state.settings.venueMode;
+    $("#practiceMarkUnitInput").value = practice.markUnit || "ft";
+    $("#practiceConditionsInput").value = practice.conditions || "";
+    $("#practiceNotesInput").value = practice.notes || "";
+    $("#practiceReadinessDisplay").value = practice.readinessScore !== "" ? `${practice.readinessScore}/100` : "Not checked";
+    $("#practiceDurationDisplay").value = formatDuration(sessionElapsedSeconds(practice));
+    renderThrowBlocks();
+    renderPracticeSummary();
+    renderPracticeCoach();
   }
 
   function previousPerformance(exerciseId, name) {
@@ -2196,6 +2568,16 @@
   }
   function toggleSet(exerciseId, setId) {
     const exercise = findActiveExercise(exerciseId), set = exercise?.sets.find(item => item.id === setId); if (!set) return;
+    if (!runtime.workout?.trainingStartedAt) {
+      if (runtime.workout?.prepStatus === "completed") {
+        toast("Warm-up complete — tap Start lift before logging the set.", "danger", 3800);
+        renderSessionPrepBanner();
+      } else {
+        toast("Finish or skip the warm-up, then start the lift clock.", "danger", 3800);
+        openRecommendedWarmup();
+      }
+      return;
+    }
     if (!set.done && !hasLoggedReps(set)) return toast("Enter reps before completing the set.", "danger");
     set.done = !set.done;
     if (set.done && state.settings.autoWeightSuggestions) {
@@ -2214,7 +2596,20 @@
 
   function addAttempt(blockId) { const block = findThrowBlock(blockId); if (!block || block.attempts.length >= block.targetMax) return; block.attempts.push(attemptRecord()); autosaveSession(); renderThrowBlocks(); }
   function removeAttempt(blockId) { const block = findThrowBlock(blockId); if (!block || block.attempts.length <= 1) return; block.attempts.pop(); autosaveSession(); renderThrowBlocks(); }
-  function toggleAttempt(blockId, attemptId) { const attempt = findThrowBlock(blockId)?.attempts.find(item => item.id === attemptId); if (!attempt) return; attempt.done = !attempt.done; autosaveSession(); renderThrowBlocks(); }
+  function toggleAttempt(blockId, attemptId) {
+    const attempt = findThrowBlock(blockId)?.attempts.find(item => item.id === attemptId); if (!attempt) return;
+    if (!runtime.workout?.trainingStartedAt) {
+      if (runtime.workout?.prepStatus === "completed") {
+        toast("Warm-up complete — tap Start practice before logging the throw.", "danger", 3800);
+        renderSessionPrepBanner();
+      } else {
+        toast("Finish or skip the warm-up, then start the practice clock.", "danger", 3800);
+        openRecommendedWarmup();
+      }
+      return;
+    }
+    attempt.done = !attempt.done; autosaveSession(); renderThrowBlocks();
+  }
   function addThrowBlock() {
     openModal("PRACTICE BLOCK", "Add a throws block", `<label>Block name<input id="newBlockName" placeholder="Power throws"></label><div class="field-grid three"><label>Implement<select id="newBlockImplement"><option>Discus</option><option>Shot Put</option><option>Hammer</option><option>Weight Throw</option><option>Medicine Ball</option><option>Mixed</option></select></label><label>Minimum throws<input id="newBlockMin" type="number" min="1" max="20" value="4"></label><label>Maximum throws<input id="newBlockMax" type="number" min="1" max="24" value="8"></label></div><label>Main cue<input id="newBlockCue" placeholder="One technical focus"></label><div class="modal-actions"><button class="button primary" data-action="save-throw-block">Add block</button><button class="button secondary" data-action="close-modal">Cancel</button></div>`);
   }
@@ -2234,6 +2629,7 @@
 
   function finishWorkout() {
     if (!runtime.workout || runtime.workout.sessionType === "throws") return;
+    if (!runtime.workout.trainingStartedAt) return toast("Start the lift after the warm-up before finishing.", "danger");
     const logged = workoutSets(runtime.workout).filter(hasLoggedReps); if (!runtime.workout.exercises.length || !logged.length) return toast("Log at least one set before finishing.", "danger");
     const incomplete = logged.filter(set => !set.done).length;
     if (incomplete) return openConfirmModal("Finish with unchecked sets?", `${incomplete} logged set${incomplete === 1 ? " is" : "s are"} unchecked but will still be saved.`, completeSessionSave, "Finish workout");
@@ -2241,6 +2637,7 @@
   }
   function finishPractice() {
     if (!runtime.workout || runtime.workout.sessionType !== "throws") return;
+    if (!runtime.workout.trainingStartedAt) return toast("Start the practice after the warm-up before finishing.", "danger");
     if (!completedThrows(runtime.workout)) return toast("Complete at least one throw before finishing.", "danger");
     completeSessionSave();
   }
@@ -2261,16 +2658,53 @@
   }
 
   function completeSessionSave() {
-    closeModal(); const session = runtime.workout, now = new Date();
-    session.name = session.name.trim() || (session.sessionType === "throws" ? "Throws Practice" : "Workout"); session.endTime = localTime(now); session.finishedAt = now.toISOString(); session.durationSec = Math.max(0, Math.round((now - new Date(session.startedAt)) / 1000));
+    closeModal();
+    closePrepDrawer();
+    const session = runtime.workout, now = new Date();
+    const clockStart = sessionClockStart(session) || now;
+    session.name = session.name.trim() || (session.sessionType === "throws" ? "Throws Practice" : "Workout");
+    session.endTime = localTime(now);
+    session.finishedAt = now.toISOString();
+    session.durationSec = Math.max(0, Math.round((now - clockStart) / 1000));
     if (session.sessionType === "lift") session.exercises = session.exercises.map(exercise => ({ ...exercise, sets: exercise.sets.filter(set => hasLoggedReps(set) || number(set.weight) > 0 || set.done) })).filter(exercise => exercise.sets.length);
     else session.blocks = session.blocks.map(block => ({ ...block, attempts: block.attempts.filter(attempt => attempt.done || attempt.mark || attempt.note) })).filter(block => block.attempts.length);
-    const prs = detectPRs(session); state.workouts.unshift(clone(session)); state.draft = null; runtime.workout = null; clearInterval(runtime.workoutTick); saveState(true); switchView("home");
-    const metricHtml = session.sessionType === "throws" ? `<div class="metric-grid"><div class="metric-card"><strong>${completedThrows(session)}</strong><span>Throws</span></div><div class="metric-card"><strong>${session.blocks.length}</strong><span>Blocks</span></div><div class="metric-card"><strong>${formatDuration(session.durationSec)}</strong><span>Duration</span></div></div>` : `<div class="metric-grid"><div class="metric-card"><strong>${workoutCompletedSets(session)}</strong><span>Sets</span></div><div class="metric-card"><strong>${formatNumber(workoutVolume(session))}</strong><span>${unitLabel()} volume</span></div><div class="metric-card"><strong>${formatDuration(session.durationSec)}</strong><span>Duration</span></div></div>`;
-    openModal("SESSION COMPLETE", session.name, `${metricHtml}${prs.length ? `<div class="pr-banner">🏆 ${prs.map(escapeHtml).join("<br>")}</div>` : `<p class="muted">Saved. The next plan will use this information.</p>`}<div class="modal-actions"><button class="button primary" data-action="close-modal">Done</button><button class="button secondary" data-action="view-workout" data-id="${session.id}">View session</button></div>`);
+    const prs = detectPRs(session);
+    state.workouts.unshift(clone(session));
+    runtime.lastCompletedSession = clone(session);
+    state.draft = null;
+    runtime.workout = null;
+    clearInterval(runtime.workoutTick);
+    resetPrepState();
+    saveState(true);
+    switchView("home");
+    const metricHtml = session.sessionType === "throws"
+      ? `<div class="metric-grid"><div class="metric-card"><strong>${completedThrows(session)}</strong><span>Throws</span></div><div class="metric-card"><strong>${session.blocks.length}</strong><span>Blocks</span></div><div class="metric-card"><strong>${formatDuration(session.durationSec)}</strong><span>Duration</span></div></div>`
+      : `<div class="metric-grid"><div class="metric-card"><strong>${workoutCompletedSets(session)}</strong><span>Sets</span></div><div class="metric-card"><strong>${formatNumber(workoutVolume(session))}</strong><span>${unitLabel()} volume</span></div><div class="metric-card"><strong>${formatDuration(session.durationSec)}</strong><span>Duration</span></div></div>`;
+    openModal("SESSION COMPLETE", session.name, `${metricHtml}${prs.length ? `<div class="pr-banner">🏆 ${prs.map(escapeHtml).join("<br>")}</div>` : `<p class="muted">Saved. The next plan will use this information.</p>`}<div class="modal-actions"><button class="button primary" data-action="start-cooldown-recommended">Guided cooldown</button><button class="button secondary" data-action="view-workout" data-id="${session.id}">View session</button><button class="button secondary" data-action="close-modal">Done</button></div>`);
   }
-  function saveDraftAction() { if (!runtime.workout) return; autosaveSession(); toast("Session draft saved.", "good"); switchView("home"); }
-  function discardWorkout() { if (!runtime.workout) return; openConfirmModal("Discard session?", "This removes the current draft and cannot be undone.", () => { runtime.workout = null; state.draft = null; clearInterval(runtime.workoutTick); saveState(true); closeModal(); switchView("home"); }, "Discard"); }
+
+  function saveDraftAction() {
+    if (!runtime.workout) return;
+    autosaveSession();
+    closePrepDrawer();
+    toast("Session draft saved.", "good");
+    switchView("home");
+  }
+
+  function discardWorkout() {
+    if (!runtime.workout) return;
+    openConfirmModal("Discard session?", "This removes the current draft and cannot be undone.", () => {
+      const discardedId = runtime.workout?.id;
+      runtime.workout = null;
+      state.draft = null;
+      clearInterval(runtime.workoutTick);
+      if (runtime.prep.linkedSessionId === discardedId) resetPrepState();
+      saveState(true);
+      closeModal();
+      closePrepDrawer();
+      switchView("home");
+    }, "Discard");
+  }
 
   function templateSearchText(template) {
     const details = template.sessionType === "throws"
@@ -2417,16 +2851,341 @@
   function toggleGoal(id){const goal=state.goals.find(g=>g.id===id);if(goal){goal.done=!goal.done;saveState(true);renderGoals();}}
   function renderGoals(){const box=$("#goalList");if(!state.goals.length){box.innerHTML=emptyBlock("No goals yet","Add a lift, throws, consistency, or school-life goal.");return;}box.innerHTML=state.goals.map(goal=>{const current=number(goal.current),target=number(goal.target),percent=target?clamp(current/target*100,0,100):goal.done?100:0;return `<div class="goal-card ${goal.done?"complete":""}"><div class="list-row"><div class="grow"><span class="pill">${escapeHtml(goal.category)}</span><h3>${escapeHtml(goal.title)}</h3><p class="muted small">${target?`${current||0} / ${target} ${escapeHtml(goal.unit||"")}`:"Manual goal"}${goal.deadline?` · due ${formatDate(goal.deadline)}`:""}</p></div><button class="icon-button" data-action="edit-goal" data-id="${goal.id}">✎</button></div><div class="goal-progress"><span style="width:${percent}%"></span></div><button class="text-button" data-action="toggle-goal" data-id="${goal.id}">${goal.done?"Mark active":"Mark complete"}</button></div>`;}).join("");}
 
-  function exportBackup(){const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});downloadBlob(blob,`liftlog-v9-backup-${localDate()}.json`);}
-  function exportCSV(){const rows=[["Session Type","Session","Date","Exercise / Block","Set / Attempt","Weight","Reps","Difficulty / Quality","Mark","Result","Completed","Notes"]];state.workouts.forEach(session=>{if(session.sessionType==="throws"){session.blocks.forEach(block=>block.attempts.forEach((a,index)=>rows.push(["Throws",session.name,session.date,block.name,index+1,"","",a.quality,a.mark,a.result,a.done,session.notes||""])))}else{session.exercises.forEach(exercise=>exercise.sets.forEach((set,index)=>rows.push(["Lift",session.name,session.date,exercise.name,index+1,set.weight,set.reps,set.difficulty,"","",set.done,session.notes||""])))}});const csv=rows.map(row=>row.map(value=>`"${String(value??"").replaceAll('"','""')}"`).join(",")).join("\n");downloadBlob(new Blob([csv],{type:"text/csv"}),`liftlog-v6-${localDate()}.csv`);}
+  function exportBackup(){const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});downloadBlob(blob,`liftlog-v10-backup-${localDate()}.json`);}
+  function exportCSV(){const rows=[["Session Type","Session","Date","Exercise / Block","Set / Attempt","Weight","Reps","Difficulty / Quality","Mark","Result","Completed","Notes"]];state.workouts.forEach(session=>{if(session.sessionType==="throws"){session.blocks.forEach(block=>block.attempts.forEach((a,index)=>rows.push(["Throws",session.name,session.date,block.name,index+1,"","",a.quality,a.mark,a.result,a.done,session.notes||""])))}else{session.exercises.forEach(exercise=>exercise.sets.forEach((set,index)=>rows.push(["Lift",session.name,session.date,exercise.name,index+1,set.weight,set.reps,set.difficulty,"","",set.done,session.notes||""])))}});const csv=rows.map(row=>row.map(value=>`"${String(value??"").replaceAll('"','""')}"`).join(",")).join("\n");downloadBlob(new Blob([csv],{type:"text/csv"}),`liftlog-v10-${localDate()}.csv`);}
   function downloadBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),500);}
   function importBackup(file){const reader=new FileReader();reader.onload=()=>{try{state=normalizeState(JSON.parse(reader.result));saveState(true);closeModal();applyTheme();renderHome();toast("Backup imported.","good");}catch{toast("That backup file is not valid.","danger");}};reader.readAsText(file);}
 
-  function openSettings(){openModal("SETTINGS",`LiftLog V${APP_VERSION}`,`<div class="field-grid two"><label>Weight unit<select id="settingsUnit"><option value="lb" ${state.settings.unit==="lb"?"selected":""}>Pounds</option><option value="kg" ${state.settings.unit==="kg"?"selected":""}>Kilograms</option></select></label><label>Theme<select id="settingsTheme"><option value="system" ${state.settings.theme==="system"?"selected":""}>System</option><option value="dark" ${state.settings.theme==="dark"?"selected":""}>LiftLog Dark</option><option value="light" ${state.settings.theme==="light"?"selected":""}>LiftLog Light</option><option value="bears" ${state.settings.theme==="bears"?"selected":""}>Bears — Navy & Orange</option><option value="valpo" ${state.settings.theme==="valpo"?"selected":""}>Valparaiso — Brown & Gold</option></select></label></div><label>Default rest seconds<input id="settingsRest" type="number" min="0" max="900" value="${state.settings.defaultRestSeconds}"></label><label class="check-line"><input id="settingsAutoRest" type="checkbox" ${state.settings.autoStartRest?"checked":""}> Auto-start rest timer when a set is checked</label><label class="check-line"><input id="settingsDifficulty" type="checkbox" ${state.settings.difficultyTracking?"checked":""}> Track Easy / Medium / Heavy / Struggle / Fail</label><label class="check-line"><input id="settingsAutoWeight" type="checkbox" ${state.settings.autoWeightSuggestions?"checked":""}> Auto-fill suggested weight for the next set</label><div class="warning-box"><strong>Difficulty guide</strong><p><b>Easy:</b> several clean reps left. <b>Medium:</b> solid work. <b>Heavy:</b> hard but controlled. <b>Struggle:</b> form or speed nearly broke down. <b>Fail:</b> a rep was missed.</p></div><div class="menu-list"><button class="button primary" data-action="export-json">Export full backup</button><label class="button secondary file-button">Import backup<input id="importBackupInput" type="file" accept=".json,application/json"></label><button class="button secondary" data-action="export-csv">Export CSV</button><button class="button danger-ghost" data-action="reset-data">Erase all data</button></div><div class="modal-actions"><button class="button primary" data-action="save-settings">Save settings</button><button class="button secondary" data-action="close-modal">Close</button></div>`);$("#importBackupInput")?.addEventListener("change",e=>{if(e.target.files[0])importBackup(e.target.files[0]);});}
-  function saveSettings(){state.settings.unit=$("#settingsUnit").value;state.settings.theme=$("#settingsTheme").value;state.settings.defaultRestSeconds=clamp(number($("#settingsRest").value),0,900);state.settings.autoStartRest=$("#settingsAutoRest").checked;state.settings.difficultyTracking=$("#settingsDifficulty").checked;state.settings.autoWeightSuggestions=$("#settingsAutoWeight").checked;saveState(true);applyTheme();closeModal();renderTrain();renderHome();}
-  function resetData(){openConfirmModal("Erase all LiftLog data?","This deletes workouts, practices, readiness logs, goals, custom plans, and settings from this device.",()=>{localStorage.removeItem(APP_KEY);state=initialState();runtime.workout=null;saveState(true);closeModal();applyTheme();switchView("home");},"Erase everything");}
+  function resetPrepState() {
+    clearInterval(runtime.prep.interval);
+    runtime.prep = { kind: "warmup", programId: "", stepIndex: 0, duration: 0, remaining: 0, running: false, endAt: 0, interval: null, completed: false, sessionLinked: false, linkedSessionId: "" };
+    updatePrepHeader();
+  }
 
-  function startRestTimer(seconds){const duration=clamp(number(seconds)||state.settings.defaultRestSeconds,0,3600);runtime.timer.duration=duration;runtime.timer.remaining=duration;runtime.timer.running=true;runtime.timer.endAt=Date.now()+duration*1000;runTimerInterval();$("#timerDrawer").hidden=false;updateTimerUI();}
+  function currentPrepProgram() {
+    return findPrepProgram(runtime.prep.kind, runtime.prep.programId);
+  }
+
+  function currentPrepStep() {
+    return currentPrepProgram()?.steps?.[runtime.prep.stepIndex] || null;
+  }
+
+  function closePrepDrawer() {
+    const backdrop = $("#prepBackdrop");
+    if (backdrop) backdrop.hidden = true;
+    document.body.classList.remove("prep-open");
+  }
+
+  function showPrepDrawer() {
+    const backdrop = $("#prepBackdrop");
+    if (!backdrop) return;
+    $("#timerDrawer").hidden = true;
+    backdrop.hidden = false;
+    document.body.classList.add("prep-open");
+  }
+
+  function updatePrepHeader() {
+    const label = $("#prepHeaderText");
+    const button = $("#prepHeaderButton");
+    if (!label || !button) return;
+    if (runtime.prep.running) label.textContent = formatDuration(runtime.prep.remaining);
+    else if (runtime.workout && !runtime.workout.trainingStartedAt) label.textContent = runtime.workout.prepStatus === "completed" ? "READY" : "WARM";
+    else if (runtime.prep.completed) label.textContent = "✓";
+    else label.textContent = "";
+    button.title = runtime.prep.running ? `${runtime.prep.kind === "warmup" ? "Warm-up" : "Cooldown"} · ${formatDuration(runtime.prep.remaining)}` : "Warm-up and cooldown";
+  }
+
+  function prepRecommendation(kind) {
+    return kind === "cooldown" ? recommendCooldown() : recommendWarmup();
+  }
+
+  function openPrepLibrary(kind = "warmup") {
+    clearInterval(runtime.prep.interval);
+    runtime.prep.running = false;
+    runtime.prep.kind = kind === "cooldown" ? "cooldown" : "warmup";
+    runtime.prep.programId = "";
+    runtime.prep.completed = false;
+    showPrepDrawer();
+    renderPrepLibrary();
+    updatePrepHeader();
+  }
+
+  function openPrepHub() {
+    if (runtime.prep.programId && (runtime.prep.running || runtime.prep.completed)) {
+      showPrepDrawer();
+      renderPrepActive();
+      return;
+    }
+    if (runtime.workout && !runtime.workout.trainingStartedAt) {
+      openRecommendedWarmup();
+      return;
+    }
+    openPrepLibrary("warmup");
+  }
+
+  function openRecommendedWarmup() {
+    const session = runtime.workout;
+    const programId = session?.recommendedWarmupId || recommendWarmup(session);
+    loadPrepProgram("warmup", programId, Boolean(session && !session.trainingStartedAt));
+  }
+
+  function openRecommendedCooldown() {
+    const source = runtime.workout || runtime.lastCompletedSession;
+    const programId = recommendCooldown(source);
+    closeModal();
+    loadPrepProgram("cooldown", programId, false, source?.id || "");
+  }
+
+  function loadPrepProgram(kind, programId, sessionLinked = false, linkedSessionId = "") {
+    const program = findPrepProgram(kind, programId);
+    if (!program) return openPrepLibrary(kind);
+    clearInterval(runtime.prep.interval);
+    const sourceId = linkedSessionId || (kind === "warmup" ? runtime.workout?.id : (runtime.workout?.id || runtime.lastCompletedSession?.id)) || "";
+    runtime.prep = {
+      kind,
+      programId,
+      stepIndex: 0,
+      duration: number(program.steps[0]?.duration),
+      remaining: number(program.steps[0]?.duration),
+      running: false,
+      endAt: 0,
+      interval: null,
+      completed: false,
+      sessionLinked: Boolean(sessionLinked),
+      linkedSessionId: sourceId
+    };
+    showPrepDrawer();
+    renderPrepActive();
+    updatePrepHeader();
+  }
+
+  function renderPrepTabs(kind) {
+    return `<div class="prep-tabs" role="tablist" aria-label="Warm-up or cooldown">
+      <button class="${kind === "warmup" ? "active" : ""}" data-action="prep-kind" data-kind="warmup" role="tab" aria-selected="${kind === "warmup"}">Warm-ups</button>
+      <button class="${kind === "cooldown" ? "active" : ""}" data-action="prep-kind" data-kind="cooldown" role="tab" aria-selected="${kind === "cooldown"}">Cooldowns</button>
+    </div>`;
+  }
+
+  function renderPrepLibrary() {
+    const content = $("#prepContent");
+    if (!content) return;
+    const kind = runtime.prep.kind;
+    const recommendedId = prepRecommendation(kind);
+    const programs = prepPrograms(kind);
+    const heading = kind === "warmup" ? "Choose your warm-up" : "Choose your cooldown";
+    const subtext = kind === "warmup"
+      ? "The recommended program is chosen from the lift or practice you opened. You can switch any time."
+      : "Use a short mobility or stretching sequence after the session to bring the effort down.";
+    content.innerHTML = `${renderPrepTabs(kind)}
+      <div class="prep-library-heading">
+        <div><p class="eyebrow">${kind === "warmup" ? "PREPARE TO MOVE" : "RECOVER AND RESET"}</p><h2>${heading}</h2><p class="muted">${subtext}</p></div>
+      </div>
+      <div class="prep-program-grid">
+        ${programs.map(program => {
+          const recommended = program.id === recommendedId;
+          return `<button class="prep-program-card ${recommended ? "recommended" : ""}" data-action="prep-select" data-kind="${kind}" data-program-id="${program.id}">
+            <div class="prep-program-top"><span class="prep-program-icon">${kind === "warmup" ? "⚡" : "↘"}</span>${recommended ? `<span class="pill">Recommended</span>` : ""}</div>
+            <h3>${escapeHtml(program.title)}</h3>
+            <p>${escapeHtml(program.description)}</p>
+            <div class="prep-program-meta"><span>${formatDuration(prepProgramDuration(program))}</span><span>${program.steps.length} steps</span></div>
+            <div class="pill-row">${(program.tags || []).map(tag => `<span class="pill">${escapeHtml(tag)}</span>`).join("")}</div>
+          </button>`;
+        }).join("")}
+      </div>`;
+  }
+
+  function renderPrepActive() {
+    const content = $("#prepContent");
+    const program = currentPrepProgram();
+    if (!content || !program) return renderPrepLibrary();
+    if (runtime.prep.completed) return renderPrepComplete();
+    const step = currentPrepStep();
+    const nextSteps = program.steps.slice(runtime.prep.stepIndex + 1, runtime.prep.stepIndex + 4);
+    content.innerHTML = `${renderPrepTabs(runtime.prep.kind)}
+      <div class="prep-active-head">
+        <button class="text-button" data-action="prep-library">← All programs</button>
+        <span class="pill">${runtime.prep.kind === "warmup" ? "Warm-up" : "Cooldown"}</span>
+      </div>
+      <div class="prep-program-title">
+        <p class="eyebrow">STEP ${runtime.prep.stepIndex + 1} OF ${program.steps.length}</p>
+        <h2>${escapeHtml(program.title)}</h2>
+      </div>
+      <div class="prep-progress-track"><span id="prepOverallProgress"></span></div>
+      <div class="prep-current-card">
+        <div class="prep-timer-ring" id="prepTimerRing">
+          <div><span id="prepTimerDisplay">${formatDuration(runtime.prep.remaining)}</span><small>${runtime.prep.kind === "warmup" ? "MOVE" : "HOLD"}</small></div>
+        </div>
+        <div class="prep-step-copy">
+          <span class="prep-step-number">${String(runtime.prep.stepIndex + 1).padStart(2, "0")}</span>
+          <h3>${escapeHtml(step?.name || "")}</h3>
+          ${step?.dosage ? `<strong class="prep-dosage">${escapeHtml(step.dosage)}</strong>` : ""}
+          <p>${escapeHtml(step?.cue || "")}</p>
+        </div>
+      </div>
+      <div class="prep-main-controls">
+        <button class="button secondary compact" data-action="prep-prev" ${runtime.prep.stepIndex === 0 ? "disabled" : ""}>Previous</button>
+        <button class="button primary" data-action="prep-toggle" id="prepToggleButton">${runtime.prep.running ? "Pause" : "Start"}</button>
+        <button class="button secondary compact" data-action="prep-next">${runtime.prep.stepIndex === program.steps.length - 1 ? "Finish" : "Next"}</button>
+      </div>
+      <div class="prep-secondary-controls">
+        <button class="text-button" data-action="prep-restart-step">Restart step</button>
+        <button class="text-button" data-action="prep-adjust" data-seconds="15">+15 sec</button>
+      </div>
+      ${nextSteps.length ? `<div class="prep-up-next"><p class="eyebrow">UP NEXT</p>${nextSteps.map((item, index) => `<div><span>${runtime.prep.stepIndex + index + 2}</span><strong>${escapeHtml(item.name)}</strong><small>${item.dosage ? escapeHtml(item.dosage) : formatDuration(item.duration)}</small></div>`).join("")}</div>` : ""}`;
+    updatePrepTimerUI();
+  }
+
+  function renderPrepComplete() {
+    const content = $("#prepContent");
+    const program = currentPrepProgram();
+    if (!content || !program) return;
+    const isWarmup = runtime.prep.kind === "warmup";
+    const sessionWaiting = isWarmup && runtime.prep.sessionLinked && runtime.workout && !runtime.workout.trainingStartedAt;
+    content.innerHTML = `${renderPrepTabs(runtime.prep.kind)}
+      <div class="prep-complete-card">
+        <div class="prep-complete-mark">✓</div>
+        <p class="eyebrow">${isWarmup ? "WARM-UP COMPLETE" : "COOLDOWN COMPLETE"}</p>
+        <h2>${escapeHtml(program.title)}</h2>
+        <p class="muted">${sessionWaiting ? `You are ready. The ${runtime.workout.sessionType === "throws" ? "practice" : "lift"} clock has not started yet.` : "Sequence completed and saved."}</p>
+        <div class="prep-complete-actions">
+          ${sessionWaiting ? `<button class="button primary large" data-action="prep-start-session">Start ${runtime.workout.sessionType === "throws" ? "practice" : "lift"}</button>` : `<button class="button primary" data-action="prep-done">Done</button>`}
+          <button class="button secondary" data-action="prep-restart-program">Repeat program</button>
+          <button class="button secondary" data-action="prep-library">Choose another</button>
+        </div>
+      </div>`;
+    updatePrepHeader();
+    renderSessionPrepBanner();
+  }
+
+  function updatePrepTimerUI() {
+    const program = currentPrepProgram();
+    const step = currentPrepStep();
+    const ring = $("#prepTimerRing");
+    const display = $("#prepTimerDisplay");
+    const toggle = $("#prepToggleButton");
+    const overall = $("#prepOverallProgress");
+    if (display) display.textContent = formatDuration(runtime.prep.remaining);
+    if (toggle) toggle.textContent = runtime.prep.running ? "Pause" : "Start";
+    const stepPercent = runtime.prep.duration ? clamp(runtime.prep.remaining / runtime.prep.duration * 100, 0, 100) : 0;
+    if (ring) ring.style.setProperty("--prep-progress", `${stepPercent}%`);
+    if (overall && program) {
+      const completedBefore = program.steps.slice(0, runtime.prep.stepIndex).reduce((sum, item) => sum + number(item.duration), 0);
+      const currentElapsed = Math.max(0, number(step?.duration) - runtime.prep.remaining);
+      const percent = prepProgramDuration(program) ? clamp((completedBefore + currentElapsed) / prepProgramDuration(program) * 100, 0, 100) : 0;
+      overall.style.width = `${percent}%`;
+    }
+    updatePrepHeader();
+  }
+
+  function setPrepStep(index, keepRunning = false) {
+    const program = currentPrepProgram();
+    if (!program) return;
+    if (index >= program.steps.length) return completePrepProgram();
+    runtime.prep.stepIndex = clamp(index, 0, program.steps.length - 1);
+    runtime.prep.duration = number(program.steps[runtime.prep.stepIndex].duration);
+    runtime.prep.remaining = runtime.prep.duration;
+    runtime.prep.running = Boolean(keepRunning);
+    runtime.prep.endAt = runtime.prep.running ? Date.now() + runtime.prep.remaining * 1000 : 0;
+    renderPrepActive();
+    if (runtime.prep.running) runPrepTimerInterval();
+  }
+
+  function changePrepStep(direction) {
+    const keepRunning = runtime.prep.running;
+    navigator.vibrate?.(45);
+    setPrepStep(runtime.prep.stepIndex + direction, keepRunning);
+  }
+
+  function togglePrepTimer() {
+    if (!currentPrepProgram()) return;
+    if (runtime.prep.remaining <= 0) return changePrepStep(1);
+    runtime.prep.running = !runtime.prep.running;
+    if (runtime.prep.running) {
+      runtime.prep.endAt = Date.now() + runtime.prep.remaining * 1000;
+      runPrepTimerInterval();
+    } else {
+      clearInterval(runtime.prep.interval);
+    }
+    updatePrepTimerUI();
+  }
+
+  function runPrepTimerInterval() {
+    clearInterval(runtime.prep.interval);
+    runtime.prep.interval = setInterval(() => {
+      if (!runtime.prep.running) return;
+      runtime.prep.remaining = Math.max(0, Math.ceil((runtime.prep.endAt - Date.now()) / 1000));
+      if (runtime.prep.remaining <= 0) {
+        const program = currentPrepProgram();
+        if (!program) return resetPrepState();
+        navigator.vibrate?.(70);
+        if (runtime.prep.stepIndex >= program.steps.length - 1) {
+          completePrepProgram();
+          return;
+        }
+        setPrepStep(runtime.prep.stepIndex + 1, true);
+        return;
+      }
+      updatePrepTimerUI();
+    }, 250);
+  }
+
+  function adjustPrepTimer(seconds) {
+    runtime.prep.remaining = clamp(runtime.prep.remaining + number(seconds), 0, 900);
+    runtime.prep.duration = Math.max(runtime.prep.duration, runtime.prep.remaining);
+    if (runtime.prep.running) runtime.prep.endAt = Date.now() + runtime.prep.remaining * 1000;
+    updatePrepTimerUI();
+  }
+
+  function restartPrepStep() {
+    setPrepStep(runtime.prep.stepIndex, false);
+  }
+
+  function restartPrepProgram() {
+    setPrepStep(0, false);
+    runtime.prep.completed = false;
+    renderPrepActive();
+  }
+
+  function markCooldownComplete(sessionId, programId) {
+    if (!sessionId) return;
+    if (runtime.workout?.id === sessionId) {
+      runtime.workout.cooldownProgramId = programId;
+      runtime.workout.cooldownCompletedAt = new Date().toISOString();
+      autosaveSession();
+      return;
+    }
+    const saved = state.workouts.find(session => session.id === sessionId);
+    if (saved) {
+      saved.cooldownProgramId = programId;
+      saved.cooldownCompletedAt = new Date().toISOString();
+      saveState(true);
+    }
+  }
+
+  function completePrepProgram() {
+    const program = currentPrepProgram();
+    if (!program) return;
+    clearInterval(runtime.prep.interval);
+    runtime.prep.running = false;
+    runtime.prep.remaining = 0;
+    runtime.prep.completed = true;
+    navigator.vibrate?.([90, 70, 90]);
+    if (runtime.prep.kind === "warmup" && runtime.prep.linkedSessionId && runtime.workout?.id === runtime.prep.linkedSessionId) {
+      runtime.workout.warmupProgramId = program.id;
+      runtime.workout.warmupCompletedAt = new Date().toISOString();
+      runtime.workout.prepStatus = "completed";
+      autosaveSession();
+    }
+    if (runtime.prep.kind === "cooldown") markCooldownComplete(runtime.prep.linkedSessionId, program.id);
+    renderPrepComplete();
+    toast(`${runtime.prep.kind === "warmup" ? "Warm-up" : "Cooldown"} complete.`, "good");
+  }
+
+  function openSettings(){openModal("SETTINGS",`LiftLog V${APP_VERSION}`,`<div class="field-grid two"><label>Weight unit<select id="settingsUnit"><option value="lb" ${state.settings.unit==="lb"?"selected":""}>Pounds</option><option value="kg" ${state.settings.unit==="kg"?"selected":""}>Kilograms</option></select></label><label>Theme<select id="settingsTheme"><option value="system" ${state.settings.theme==="system"?"selected":""}>System</option><option value="dark" ${state.settings.theme==="dark"?"selected":""}>LiftLog Dark</option><option value="light" ${state.settings.theme==="light"?"selected":""}>LiftLog Light</option><option value="bears" ${state.settings.theme==="bears"?"selected":""}>Bears — Navy & Orange</option><option value="valpo" ${state.settings.theme==="valpo"?"selected":""}>Valparaiso — Brown & Gold</option></select></label></div><label>Default rest seconds<input id="settingsRest" type="number" min="0" max="900" value="${state.settings.defaultRestSeconds}"></label><label class="check-line"><input id="settingsAutoRest" type="checkbox" ${state.settings.autoStartRest?"checked":""}> Auto-start rest timer when a set is checked</label><label class="check-line"><input id="settingsAutoWarmup" type="checkbox" ${state.settings.autoShowWarmup!==false?"checked":""}> Automatically open the recommended warm-up before a new lift or practice</label><label class="check-line"><input id="settingsDifficulty" type="checkbox" ${state.settings.difficultyTracking?"checked":""}> Track Easy / Medium / Heavy / Struggle / Fail</label><label class="check-line"><input id="settingsAutoWeight" type="checkbox" ${state.settings.autoWeightSuggestions?"checked":""}> Auto-fill suggested weight for the next set</label><div class="warning-box"><strong>Warm-up timing</strong><p>The workout or practice clock begins only after you finish or skip the warm-up and tap Start.</p></div><div class="warning-box"><strong>Difficulty guide</strong><p><b>Easy:</b> several clean reps left. <b>Medium:</b> solid work. <b>Heavy:</b> hard but controlled. <b>Struggle:</b> form or speed nearly broke down. <b>Fail:</b> a rep was missed.</p></div><div class="menu-list"><button class="button primary" data-action="export-json">Export full backup</button><label class="button secondary file-button">Import backup<input id="importBackupInput" type="file" accept=".json,application/json"></label><button class="button secondary" data-action="export-csv">Export CSV</button><button class="button danger-ghost" data-action="reset-data">Erase all data</button></div><div class="modal-actions"><button class="button primary" data-action="save-settings">Save settings</button><button class="button secondary" data-action="close-modal">Close</button></div>`);$("#importBackupInput")?.addEventListener("change",e=>{if(e.target.files[0])importBackup(e.target.files[0]);});}
+  function saveSettings(){state.settings.unit=$("#settingsUnit").value;state.settings.theme=$("#settingsTheme").value;state.settings.defaultRestSeconds=clamp(number($("#settingsRest").value),0,900);state.settings.autoStartRest=$("#settingsAutoRest").checked;state.settings.autoShowWarmup=$("#settingsAutoWarmup").checked;state.settings.difficultyTracking=$("#settingsDifficulty").checked;state.settings.autoWeightSuggestions=$("#settingsAutoWeight").checked;saveState(true);applyTheme();closeModal();renderTrain();renderHome();}
+  function resetData(){openConfirmModal("Erase all LiftLog data?","This deletes workouts, practices, readiness logs, goals, custom plans, and settings from this device.",()=>{localStorage.removeItem(APP_KEY);state=initialState();runtime.workout=null;runtime.lastCompletedSession=null;resetPrepState();saveState(true);closeModal();closePrepDrawer();applyTheme();switchView("home");},"Erase everything");}
+
+  function startRestTimer(seconds){const duration=clamp(number(seconds)||state.settings.defaultRestSeconds,0,3600);runtime.timer.duration=duration;runtime.timer.remaining=duration;runtime.timer.running=true;runtime.timer.endAt=Date.now()+duration*1000;runTimerInterval();closePrepDrawer();$("#timerDrawer").hidden=false;updateTimerUI();}
   function runTimerInterval(){clearInterval(runtime.timer.interval);runtime.timer.interval=setInterval(()=>{if(!runtime.timer.running)return;runtime.timer.remaining=Math.max(0,Math.ceil((runtime.timer.endAt-Date.now())/1000));if(runtime.timer.remaining<=0){runtime.timer.running=false;clearInterval(runtime.timer.interval);navigator.vibrate?.([150,100,150]);toast("Rest complete.","good");}updateTimerUI();},250);}
   function updateTimerUI(){const timer=runtime.timer;$("#timerDisplay").textContent=formatDuration(timer.remaining);$("#timerToggleButton").textContent=timer.running?"Pause":timer.remaining?"Start":"Reset";const percent=timer.duration?clamp(timer.remaining/timer.duration*100,0,100):0;$("#timerRing").style.setProperty("--timer-progress",`${percent}%`);$("#timerHeaderText").textContent=timer.running?formatDuration(timer.remaining):"";}
   function toggleTimer(){if(runtime.timer.remaining<=0){runtime.timer.remaining=runtime.timer.duration||state.settings.defaultRestSeconds;updateTimerUI();return;}runtime.timer.running=!runtime.timer.running;if(runtime.timer.running){runtime.timer.endAt=Date.now()+runtime.timer.remaining*1000;runTimerInterval();}updateTimerUI();}
@@ -2436,6 +3195,10 @@
   function handleAction(button){const action=button.dataset.action,id=button.dataset.id;const actions={
     "start-blank":startBlankWorkout,"start-blank-practice":startBlankPractice,"start-week-plan":()=>startWeekPlan(button.dataset.dayIndex),"open-plans":()=>switchView("plans"),"open-history":()=>switchView("history"),"open-coach":()=>switchView("coach"),"resume-draft":resumeDraft,
     "save-readiness":saveReadiness,"start-recommended":startRecommended,"plan-homework":()=>markPlan("homework"),"plan-missed":()=>markPlan("missed"),"open-schedule-builder":openScheduleBuilder,"save-week-schedule":saveWeekSchedule,"reset-construction-schedule":resetConstructionSchedule,
+    "open-warmup":openRecommendedWarmup,"open-cooldown":openRecommendedCooldown,"start-cooldown-recommended":openRecommendedCooldown,
+    "prep-kind":()=>openPrepLibrary(button.dataset.kind),"prep-select":()=>loadPrepProgram(button.dataset.kind,button.dataset.programId,button.dataset.kind==="warmup"&&Boolean(runtime.workout&&!runtime.workout.trainingStartedAt)),
+    "prep-library":()=>openPrepLibrary(runtime.prep.kind),"prep-toggle":togglePrepTimer,"prep-next":()=>changePrepStep(1),"prep-prev":()=>changePrepStep(-1),"prep-restart-step":restartPrepStep,"prep-restart-program":restartPrepProgram,"prep-adjust":()=>adjustPrepTimer(button.dataset.seconds),
+    "prep-start-session":()=>beginTrainingSession(false),"prep-skip-session":()=>beginTrainingSession(true),"prep-done":()=>{closePrepDrawer();resetPrepState();},
     "open-exercise-picker":()=>openExercisePicker("workout"),"finish-workout":finishWorkout,"finish-practice":finishPractice,"save-draft":saveDraftAction,"discard-workout":discardWorkout,"close-modal":closeModal,"confirm-modal":()=>{const cb=window.__liftlogConfirm;window.__liftlogConfirm=null;cb?.();},
     "add-set":()=>addSet(button.dataset.exerciseId),"remove-last-set":()=>removeLastSet(button.dataset.exerciseId),"toggle-set":()=>toggleSet(button.dataset.exerciseId,button.dataset.setId),"apply-suggested-weight":()=>applySuggestedWeight(button.dataset.exerciseId,button.dataset.weight),"cycle-substitute":()=>cycleExerciseSubstitute(button.dataset.exerciseId),
     "exercise-menu":()=>openExerciseMenu(button.dataset.exerciseId),"move-exercise-up":()=>moveExercise(id,-1),"move-exercise-down":()=>moveExercise(id,1),"duplicate-exercise":()=>{const source=findActiveExercise(id);if(!source)return;const copy=clone(source);copy.id=uid();copy.sets=copy.sets.map(set=>({...set,id:uid(),done:false}));runtime.workout.exercises.splice(runtime.workout.exercises.findIndex(item=>item.id===id)+1,0,copy);autosaveSession();closeModal();renderActiveExercises();},"remove-exercise":()=>removeExercise(id),"set-rest-time":()=>setExerciseRest(id),"save-exercise-rest":()=>{const ex=findActiveExercise(id);if(!ex)return;ex.restSeconds=clamp(number($("#exerciseRestInput").value),0,900);autosaveSession();closeModal();renderActiveExercises();},
@@ -2447,9 +3210,10 @@
   };actions[action]?.();}
 
   function bindEvents(){
-    $$(".nav-item").forEach(button=>button.addEventListener("click",()=>switchView(button.dataset.nav)));$("#settingsButton").addEventListener("click",openSettings);$("#closeModalButton").addEventListener("click",closeModal);$("#modalBackdrop").addEventListener("click",event=>{if(event.target===$("#modalBackdrop"))closeModal();});document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!$("#modalBackdrop").hidden)closeModal();});
+    $$(".nav-item").forEach(button=>button.addEventListener("click",()=>switchView(button.dataset.nav)));$("#settingsButton").addEventListener("click",openSettings);$("#closeModalButton").addEventListener("click",closeModal);$("#modalBackdrop").addEventListener("click",event=>{if(event.target===$("#modalBackdrop"))closeModal();});$("#prepBackdrop").addEventListener("click",event=>{if(event.target===$("#prepBackdrop"))closePrepDrawer();});document.addEventListener("keydown",event=>{if(event.key!=="Escape")return;if(!$("#prepBackdrop").hidden)closePrepDrawer();else if(!$("#modalBackdrop").hidden)closeModal();});
     document.addEventListener("click",event=>{const actionButton=event.target.closest("[data-action]");if(actionButton)handleAction(actionButton);const preset=event.target.closest("[data-timer-preset]");if(preset)startRestTimer(number(preset.dataset.timerPreset));const timerAdd=event.target.closest("[data-timer-add]");if(timerAdd)adjustTimer(number(timerAdd.dataset.timerAdd));const restValue=event.target.closest("[data-rest-value]");if(restValue&&$("#exerciseRestInput"))$("#exerciseRestInput").value=restValue.dataset.restValue;});
-    $("#timerHeaderButton").addEventListener("click",()=>{$("#timerDrawer").hidden=false;updateTimerUI();});$("#closeTimerButton").addEventListener("click",()=>{$("#timerDrawer").hidden=true;});$("#timerToggleButton").addEventListener("click",toggleTimer);
+    $("#prepHeaderButton").addEventListener("click",openPrepHub);$("#closePrepButton").addEventListener("click",closePrepDrawer);
+    $("#timerHeaderButton").addEventListener("click",()=>{closePrepDrawer();$("#timerDrawer").hidden=false;updateTimerUI();});$("#closeTimerButton").addEventListener("click",()=>{$("#timerDrawer").hidden=true;});$("#timerToggleButton").addEventListener("click",toggleTimer);
     const liftFields={workoutNameInput:"name",workoutDateInput:"date",workoutStartInput:"startTime",bodyWeightInput:"bodyWeight",sleepInput:"sleep",energyInput:"energy",sorenessInput:"soreness",workoutNotesInput:"notes"};Object.entries(liftFields).forEach(([id,field])=>$("#"+id).addEventListener("input",event=>{if(runtime.workout?.sessionType!=="lift")return;runtime.workout[field]=event.target.value;autosaveSession();}));
     const practiceFields={practiceNameInput:"name",practiceDateInput:"date",practiceStartInput:"startTime",practiceImplementInput:"implement",practiceVenueInput:"venue",practiceMarkUnitInput:"markUnit",practiceConditionsInput:"conditions",practiceNotesInput:"notes"};Object.entries(practiceFields).forEach(([id,field])=>$("#"+id).addEventListener("input",event=>{if(runtime.workout?.sessionType!=="throws")return;runtime.workout[field]=event.target.value;autosaveSession();if(field==="markUnit")renderThrowBlocks();}));
     $("#activeExerciseList").addEventListener("input",event=>{const t=event.target;if(t.dataset.setField){const set=findActiveExercise(t.dataset.exerciseId)?.sets.find(item=>item.id===t.dataset.setId);if(set){set[t.dataset.setField]=t.value;autosaveSession();}}else if(t.dataset.exerciseField){const ex=findActiveExercise(t.dataset.exerciseId);if(ex){ex[t.dataset.exerciseField]=t.value;autosaveSession();}}});
@@ -2463,6 +3227,6 @@
     window.addEventListener("resize",()=>{if(runtime.view==="progress"){clearTimeout(window.__liftlogResize);window.__liftlogResize=setTimeout(()=>{renderProgressChart();renderBodyWeightChart();},120);}});matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",()=>{if(state.settings.theme==="system")applyTheme();});window.addEventListener("beforeunload",()=>{if(runtime.workout){state.draft=runtime.workout;saveState(true);}});
   }
   function registerServiceWorker(){if("serviceWorker"in navigator&&location.protocol.startsWith("http"))window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(error=>console.warn(error)));}
-  function init(){applyTheme();bindEvents();renderHome();renderTemplates();renderHistory();updateTimerUI();registerServiceWorker();if(migrationOccurred)setTimeout(()=>toast("Your earlier LiftLog data was imported automatically.","good",5000),500);}
+  function init(){applyTheme();bindEvents();renderHome();renderTemplates();renderHistory();updateTimerUI();updatePrepHeader();registerServiceWorker();if(migrationOccurred)setTimeout(()=>toast("Your earlier LiftLog data was imported automatically.","good",5000),500);}
   init();
 })();

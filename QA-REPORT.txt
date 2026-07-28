@@ -1,23 +1,33 @@
-LiftLog V9 QA Report
+LiftLog V10 QA Report
 
 Validation completed
 - JavaScript syntax check passed with Node.js
 - Manifest JSON parsed successfully
 - HTML duplicate-ID check passed
-- CSS opening and closing brace counts matched
-- ZIP source includes the complete V8 app shell
+- CSS opening and closing brace counts matched (454 / 454)
+- V10 version, schema, title, and service-worker cache identifiers matched
+- Warm-Up / Cooldown header control and rest-timer control are both present
+- Complete V9 app shell, exercise library, plans, coach, schedule, history, settings, themes, exports, and substitute cycling were retained
 - 301 exercise records loaded
 - 48 built-in plans loaded
-- Every built-in exercise reference resolved
-- Every generated substitute exercise resolved
-- Heavy Lower B Power verified as Hang Power Snatch
-- Heavy Lower B Strength verified as Front Squat
-- Heavy Lower power sequence contains 6 options
-- Heavy Lower strength sequence contains 5 options
-- A/B/C/Z/AA option lettering verified
-- V8-style active paired exercise migration generated substitutes correctly
-- Switching logic preserves planned set count and target reps
-- Switching after logged data requires confirmation and clears only the switched exercise's entered set data
+- Every built-in exercise reference and generated substitute resolved in the logic test
+- Power Clean is present in the exercise library and all 6 built-in paired Power movement cycles
+- Upper Weight-Room and Lower Weight-Room warm-ups were built from the two supplied warm-up sheets
+- 4 guided warm-up programs loaded with valid timed steps
+- 6 guided cooldown, mobility, and stretching programs loaded with valid timed steps
+- Upper, lower, plyometric, and throwing-practice recommendation logic passed
+- New sessions keep the lift/practice clock at 0 until warm-up completion or an intentional skip
+- Existing V2-V9 sessions migrate while preserving their original timing
+- Completing sets, throws, or a session is prevented until the training clock starts
+- Warm-up completion and cooldown completion are saved with the session
 
-Limit
-- Final touch behavior and service-worker refresh must still be confirmed on the user's iPhone after GitHub Pages deployment.
+Validated counts
+- App version: 10.0.0
+- Built-in plans: 48
+- Exercises: 301
+- Paired Power sequences: 6
+- Warm-up programs: 4
+- Cooldown programs: 6
+
+Device check still needed
+- Final touch behavior, vibration feedback, Home Screen installation, and service-worker refresh should be confirmed on the user's iPhone after the GitHub Pages deployment. Automated Chromium interaction could not be completed in this container, so no browser-device claim is being made.

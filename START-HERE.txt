@@ -1,27 +1,37 @@
-LIFTLOG V9 — START HERE
+LIFTLOG V10 — START HERE
 
-V9 keeps the full V8 app and adds tap-to-cycle power and strength substitutes.
+V10 keeps the complete V9 app and adds guided warm-ups, cooldowns, delayed session timing, and Power Clean throughout the interchangeable Power movement cycles.
 
 UPDATE YOUR GITHUB PAGES APP
-1. Open the current LiftLog app and export a full backup from Settings.
-2. Download and unzip LiftLog V9 on your laptop.
+1. Open your current LiftLog app and export a full backup from Settings.
+2. Download and unzip LiftLog V10 on your laptop.
 3. Open your GitHub liftlog repository.
 4. Choose Add file > Upload files.
-5. Upload every file from inside the unzipped V9 folder.
+5. Upload every file from inside the unzipped V10 folder.
 6. Commit directly to main.
 7. Wait for the Pages deployment to finish.
-8. Refresh the published site in Safari. If the old app remains cached, close the Home Screen app and refresh the site in Safari before reopening it.
+8. Refresh the published site in Safari. If the old version remains cached, close the Home Screen app, refresh the site in Safari, and reopen it.
 
-HOW THE NEW SUBSTITUTE FEATURE WORKS
-- Start a power-contrast plan such as Heavy Lower 3×5 or Power Lower Contrast.
-- Tap the A Power chip to switch to B Power, C Power, D Power, and later options.
-- Tap the A Strength chip independently to switch to B Strength, C Strength, and later options.
-- In Heavy Lower, B Power is Hang Power Snatch and B Strength is Front Squat.
-- The sequence loops back to A after the final option.
-- If sets already contain logged information, LiftLog asks before clearing that exercise and switching it.
+GUIDED WARM-UP
+- Start any lift or throws practice.
+- LiftLog automatically chooses an Upper, Lower, Plyometric, or Dynamic Throwing warm-up.
+- The warm-up opens before the session clock begins.
+- Use Start/Pause, Previous, Next, Restart Step, or +15 seconds.
+- The program advances automatically when each timer ends.
+- After the final step, tap Start Lift or Start Practice.
+- You can intentionally skip the warm-up from the pre-session card.
+- Turn automatic opening on or off in Settings.
 
-CUSTOM ROUTINES
-In the Routine Builder, enter comma-separated substitutes for any paired exercise. The original movement is A; the substitutes become B, C, D, and so on.
+COOLDOWN
+- Tap Cooldown near the Finish buttons during a session, or choose Guided Cooldown after saving.
+- Available programs include upper-body, lower-body, full-body, thrower shoulder/T-spine, hip/ankle, and static stretching.
+- The ⚡ button beside the rest timer opens the full Warm-Up & Cooldown library at any time.
+
+POWER MOVEMENT CYCLING
+- Tap the lettered Power chip in a contrast workout to cycle A, B, C, D, and later options.
+- Power Clean is now included in every built-in Power movement cycle.
+- Strength substitutions continue to cycle independently.
+- Switching after logging set information asks for confirmation before clearing only that movement’s set entries.
 
 DATA
-V9 uses the same local browser database and migrates V2–V8 data automatically. Keep regular backups because deleting Safari website data can remove locally stored workouts.
+V10 uses the same local browser database and migrates V2–V9 data automatically. Keep regular backups because deleting Safari website data can remove locally stored workouts.
