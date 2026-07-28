@@ -1,4 +1,4 @@
-const CACHE_NAME = "liftlog-v8.0.0";
+const CACHE_NAME = "liftlog-v9.0.0";
 const APP_SHELL = [
   "./",
   "./index.html",

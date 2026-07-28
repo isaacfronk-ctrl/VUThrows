@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "LiftLog V8 Power & Throws Coach",
+  "name": "LiftLog V9 Power & Throws Coach",
   "short_name": "LiftLog",
-  "description": "Offline-first adaptive lifting and throws coach with the complete V3 and V7 exercise and plan libraries, searchable programming, power-contrast pairings, smart load recommendations, practice coaching, goals, and custom themes.",
+  "description": "Offline-first adaptive lifting and throws coach with searchable plans, power-contrast pairings, tap-to-cycle A/B/C exercise substitutes, smart load recommendations, practice coaching, goals, and custom themes.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

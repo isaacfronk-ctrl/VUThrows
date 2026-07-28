@@ -1,16 +1,23 @@
-LiftLog V8 QA Report
+LiftLog V9 QA Report
 
-Validated
-- JavaScript syntax
-- Manifest JSON
-- Service-worker cache version
-- ZIP integrity
-- Complete V3 exercise-name coverage inside V8
-- All unique V3 plan names included
-- V7 plans retained
-- Live plan search and category filter IDs are unique
-- Search field remains mounted while only plan results rerender
-- Existing schema migration path retained
+Validation completed
+- JavaScript syntax check passed with Node.js
+- Manifest JSON parsed successfully
+- HTML duplicate-ID check passed
+- CSS opening and closing brace counts matched
+- ZIP source includes the complete V8 app shell
+- 301 exercise records loaded
+- 48 built-in plans loaded
+- Every built-in exercise reference resolved
+- Every generated substitute exercise resolved
+- Heavy Lower B Power verified as Hang Power Snatch
+- Heavy Lower B Strength verified as Front Squat
+- Heavy Lower power sequence contains 6 options
+- Heavy Lower strength sequence contains 5 options
+- A/B/C/Z/AA option lettering verified
+- V8-style active paired exercise migration generated substitutes correctly
+- Switching logic preserves planned set count and target reps
+- Switching after logged data requires confirmation and clears only the switched exercise's entered set data
 
-Final device note
-GitHub Pages and iPhone Safari caching can keep an older service worker briefly. After deployment, refresh the site in Safari before reopening the Home Screen app.
+Limit
+- Final touch behavior and service-worker refresh must still be confirmed on the user's iPhone after GitHub Pages deployment.

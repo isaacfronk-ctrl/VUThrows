@@ -1,11 +1,12 @@
-LiftLog V8.0.0 — Complete Plan Library
+LiftLog V9.0.0 — Power/Strength Substitute Cycling
 
-New in V8
-- Keeps every V7 feature and adaptive coaching behavior
-- Includes the complete V3 exercise library alongside the expanded V7 library
-- Restores every unique V3 plan as a built-in V3 Classic
-- Converts V3 throwing plans to the newer attempt-by-attempt practice tracker
-- Adds live plan search by plan name, exercise, event, category, equipment cue, or goal
-- Adds category filtering, plan counts, and clear-search controls
-- Search input updates only the result list, preventing the old one-letter focus bug
-- Existing workouts, custom plans, goals, schedules, themes, and readiness data migrate automatically
+New in V9
+- Keeps every V8 exercise, plan, coach, schedule, theme, and tracking feature
+- Tap the lettered Power or Strength chip inside a contrast workout to cycle A, B, C, D, and later options
+- Heavy-lower strength substitutions include Front Squat, Box Squat, Trap Bar Deadlift, and Safety Bar Squat
+- Heavy-lower power substitutions include Hang Power Snatch, Power Snatch, Hang Power Clean, Broad Jump, and jump variations
+- Upper-body power and strength pairs have matching substitution lists
+- Switching after logging set data asks for confirmation before clearing that movement's set entries
+- Routine Builder supports custom comma-separated substitute lists
+- Plan previews show how many options a paired movement includes
+- Existing V2–V8 data migrates automatically

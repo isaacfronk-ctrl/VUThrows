@@ -3,8 +3,8 @@
 
   const APP_KEY = "liftlog_v2_data";
   const OLD_APP_KEY = "liftlog_data_v1";
-  const SCHEMA_VERSION = 8;
-  const APP_VERSION = "8.0.0";
+  const SCHEMA_VERSION = 9;
+  const APP_VERSION = "9.0.0";
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -1043,6 +1043,55 @@
     ["JM Press", "Triceps", "Barbell"], ["Cross-Body Cable Extension", "Triceps", "Cable"], ["Machine Lateral Raise", "Shoulders", "Machine"]
   ];
 
+  const SUBSTITUTE_LIBRARY = {
+    "Medicine Ball Chest Pass": ["Explosive Push-Up", "Plyometric Push-Up", "Chest Pass to Wall", "Push Press"],
+    "Explosive Push-Up": ["Medicine Ball Chest Pass", "Plyometric Push-Up", "Chest Pass to Wall", "Push Press"],
+    "Plyometric Push-Up": ["Medicine Ball Chest Pass", "Explosive Push-Up", "Chest Pass to Wall", "Push Press"],
+    "Box Jump to Stick": ["Hang Power Snatch", "Power Snatch", "Hang Power Clean", "Broad Jump", "Countermovement Jump"],
+    "Box Jump": ["Hang Power Snatch", "Power Snatch", "Hang Power Clean", "Broad Jump", "Depth Jump"],
+    "Broad Jump": ["Hang Power Clean", "Hang Power Snatch", "Box Jump", "Countermovement Jump", "Power Snatch"],
+    "Hang Power Clean": ["Hang Power Snatch", "Power Clean", "Power Snatch", "High Pull", "Box Jump"],
+    "Hang Power Snatch": ["Hang Power Clean", "Power Snatch", "High Pull", "Box Jump", "Broad Jump"],
+    "Bench Press": ["Incline Bench Press", "Close-Grip Bench Press", "Dumbbell Bench Press", "Push Press"],
+    "Back Squat": ["Front Squat", "Box Squat", "Trap Bar Deadlift", "Safety Bar Squat"],
+    "Front Squat": ["Back Squat", "Trap Bar Deadlift", "Box Squat", "Safety Bar Squat"],
+    "Trap Bar Deadlift": ["Front Squat", "Back Squat", "Box Squat", "Safety Bar Squat"],
+    "Push Press": ["Bench Press", "Incline Bench Press", "Close-Grip Bench Press", "Dumbbell Bench Press"]
+  };
+
+  function parseSubstituteNames(value) {
+    const source = Array.isArray(value) ? value : String(value || "").split(",");
+    const names = source.map(item => typeof item === "string" ? item.trim() : String(item?.name || item?.exerciseName || "").trim()).filter(Boolean);
+    const seen = new Set();
+    return names.filter(name => { const key = name.toLowerCase(); if (seen.has(key)) return false; seen.add(key); return true; });
+  }
+
+  function substituteNamesFor(name, role = "", custom = []) {
+    const all = [name, ...parseSubstituteNames(custom), ...(SUBSTITUTE_LIBRARY[name] || [])];
+    const seen = new Set();
+    return all.map(item => String(item || "").trim()).filter(Boolean).filter(item => { const key = item.toLowerCase(); if (seen.has(key)) return false; seen.add(key); return true; });
+  }
+
+  function optionLetter(index = 0) {
+    let value = Math.max(0, number(index)), label = "";
+    do { label = String.fromCharCode(65 + (value % 26)) + label; value = Math.floor(value / 26) - 1; } while (value >= 0);
+    return label;
+  }
+
+  function normalizeSubstituteOptions(exercise = {}) {
+    const stored = Array.isArray(exercise.substituteOptions) ? exercise.substituteOptions : [];
+    const originalName = exercise.originalExerciseName || stored[0]?.name || exercise.name || "Exercise";
+    const generated = substituteNamesFor(originalName, exercise.pairRole, exercise.substitutes);
+    const names = [...generated, ...stored.map(item => item?.name), exercise.name].filter(Boolean);
+    const seen = new Set();
+    const options = names.filter(name => { const key = String(name).toLowerCase(); if (seen.has(key)) return false; seen.add(key); return true; }).map(name => {
+      const prior = stored.find(item => String(item?.name || "").toLowerCase() === String(name).toLowerCase()) || {};
+      return { exerciseId: prior.exerciseId || "", name: String(name), category: prior.category || "", equipment: prior.equipment || "" };
+    });
+    const currentIndex = Math.max(0, options.findIndex(item => item.name.toLowerCase() === String(exercise.name || originalName).toLowerCase()));
+    return { originalExerciseName: originalName, substituteOptions: options, substituteIndex: currentIndex };
+  }
+
   function buildExerciseLibrary() {
     const seen = new Set();
     return [...DEFAULT_EXERCISES, ...ADDITIONAL_EXERCISES, ...V4_EXERCISES]
@@ -1062,7 +1111,7 @@
     if (notes && typeof notes === "object") { options = notes; notes = ""; }
     return {
       id: uid(), exerciseId: findExerciseByNameIn(exercises, name)?.id || null, exerciseName: name, sets, reps, restSeconds, notes,
-      pairGroup: options.pairGroup || "", pairRole: options.pairRole || "", pairCue: options.pairCue || ""
+      pairGroup: options.pairGroup || "", pairRole: options.pairRole || "", pairCue: options.pairCue || "", substitutes: parseSubstituteNames(options.substitutes)
     };
   }
 
@@ -1300,9 +1349,10 @@
       };
     }
     return {
-      ...workout, sessionType: "lift", id: workout.id || uid(), exercises: (workout.exercises || []).map(exercise => ({
-        ...exercise, id: exercise.id || uid(), sets: (exercise.sets || []).map(normalizeSet)
-      }))
+      ...workout, sessionType: "lift", id: workout.id || uid(), exercises: (workout.exercises || []).map(exercise => {
+        const substitutes = normalizeSubstituteOptions(exercise);
+        return { ...exercise, ...substitutes, id: exercise.id || uid(), sets: (exercise.sets || []).map(normalizeSet) };
+      })
     };
   }
 
@@ -1820,8 +1870,13 @@
   }
   function exerciseRecord(exercise, prescription = null) {
     const setCount = clamp(number(prescription?.sets) || 1, 1, 20);
-    return { id: uid(), exerciseId: exercise.id, name: exercise.name, category: exercise.category, notes: prescription?.notes || "", restSeconds: number(prescription?.restSeconds) || state.settings.defaultRestSeconds,
-      pairGroup: prescription?.pairGroup || "", pairRole: prescription?.pairRole || "", pairCue: prescription?.pairCue || "",
+    const optionNames = substituteNamesFor(exercise.name, prescription?.pairRole || "", prescription?.substitutes || []);
+    const substituteOptions = optionNames.map(name => {
+      const match = findExerciseByNameIn(state.exercises, name);
+      return { exerciseId: match?.id || "", name, category: match?.category || exercise.category || "Custom", equipment: match?.equipment || "" };
+    });
+    return { id: uid(), exerciseId: exercise.id, name: exercise.name, originalExerciseName: exercise.name, category: exercise.category, equipment: exercise.equipment || "", notes: prescription?.notes || "", restSeconds: number(prescription?.restSeconds) || state.settings.defaultRestSeconds,
+      pairGroup: prescription?.pairGroup || "", pairRole: prescription?.pairRole || "", pairCue: prescription?.pairCue || "", substitutes: parseSubstituteNames(prescription?.substitutes), substituteOptions, substituteIndex: 0,
       sets: Array.from({ length: setCount }, () => createSet("working", prescription?.reps || "")) };
   }
   function attemptRecord() { return { id: uid(), mark: "", result: "clean", quality: "", note: "", done: false }; }
@@ -1997,7 +2052,7 @@
     const readiness = number(runtime.workout.readinessScore || latestReadiness()?.score || 70);
     const readinessNote = readiness < 55 ? "Low-readiness rule: use the minimum planned power contacts and remove the pairing if speed is not there." : readiness >= 82 ? "High-readiness rule: complete the planned pairs, but never add contacts after speed falls." : "Quality rule: complete the planned contacts and stop the power portion before fatigue changes technique.";
     card.hidden = false;
-    card.innerHTML = `<div class="section-heading"><div><p class="eyebrow">POWER-CONTRAST SESSION</p><h2>Fast first. Heavy second.</h2></div><span class="power-badge">${groups.length} pair${groups.length === 1 ? "" : "s"}</span></div><p class="muted">Perform the power movement, take a short reset, then complete the paired strength movement. Take the longer listed rest after the heavy movement before repeating the pair.</p><div class="power-rule-grid"><div><strong>1</strong><span>Explode</span></div><div><strong>2</strong><span>Lift heavy</span></div><div><strong>3</strong><span>Recover fully</span></div></div><div class="safety-note"><strong>Auto-regulation:</strong> ${escapeHtml(readinessNote)}</div>`;
+    card.innerHTML = `<div class="section-heading"><div><p class="eyebrow">POWER-CONTRAST SESSION</p><h2>Fast first. Heavy second.</h2></div><span class="power-badge">${groups.length} pair${groups.length === 1 ? "" : "s"}</span></div><p class="muted">Perform the power movement, take a short reset, then complete the paired strength movement. Tap the lettered Power or Strength chip on an exercise to cycle through A, B, C, and later substitute options. Take the longer listed rest after the heavy movement before repeating the pair.</p><div class="power-rule-grid"><div><strong>1</strong><span>Explode</span></div><div><strong>2</strong><span>Lift heavy</span></div><div><strong>3</strong><span>Recover fully</span></div></div><div class="safety-note"><strong>Auto-regulation:</strong> ${escapeHtml(readinessNote)}</div>`;
   }
 
   function renderActiveExercises() {
@@ -2008,13 +2063,18 @@
         renderedPairs.add(exercise.pairGroup);
         const members = runtime.workout.exercises.filter(item => item.pairGroup === exercise.pairGroup);
         const banner = document.createElement("div"); banner.className = "contrast-pair-banner";
-        banner.innerHTML = `<div><span class="pair-letter">${escapeHtml(exercise.pairGroup)}</span><div><strong>Contrast pair ${escapeHtml(exercise.pairGroup)}</strong><p>${escapeHtml(exercise.pairCue || members.map(item => `${item.pairRole || "Movement"}: ${item.name}`).join(" → "))}</p></div></div><span class="pair-count">${members.length} movements</span>`;
+        const currentPairDescription = members.map(item => `${optionLetter(item.substituteIndex || 0)} ${item.pairRole || "Movement"}: ${item.name}`).join(" → ");
+        const changedOption = members.some(item => number(item.substituteIndex) > 0);
+        banner.innerHTML = `<div><span class="pair-letter">${escapeHtml(exercise.pairGroup)}</span><div><strong>Contrast pair ${escapeHtml(exercise.pairGroup)}</strong><p>${escapeHtml(changedOption ? currentPairDescription : (exercise.pairCue || currentPairDescription))}</p></div></div><span class="pair-count">${members.length} movements</span>`;
         list.appendChild(banner);
       }
       const fragment = $("#exerciseCardTemplate").content.cloneNode(true);
       const card = $(".exercise-card", fragment); card.dataset.exerciseId = exercise.id;
       if (exercise.pairGroup) card.classList.add("paired-exercise");
-      $(".exercise-category", fragment).innerHTML = `${escapeHtml(exercise.category || "Exercise")}${exercise.pairGroup ? `<span class="pair-pill">${escapeHtml(exercise.pairGroup)}${exercise.pairRole ? ` · ${escapeHtml(exercise.pairRole)}` : ""}</span>` : ""}`; $(".exercise-name", fragment).textContent = exercise.name;
+      const substituteCount = exercise.substituteOptions?.length || 1;
+      const substituteLabel = optionLetter(exercise.substituteIndex || 0);
+      const pairChip = exercise.pairGroup ? (substituteCount > 1 ? `<button type="button" class="pair-pill substitute-cycle-button" data-action="cycle-substitute" data-exercise-id="${exercise.id}" aria-label="Switch ${escapeHtml(exercise.pairRole || "movement")} substitute">${escapeHtml(substituteLabel)} · ${escapeHtml(exercise.pairRole || "Movement")} <span aria-hidden="true">↻</span></button>` : `<span class="pair-pill">${escapeHtml(substituteLabel)} · ${escapeHtml(exercise.pairRole || "Movement")}</span>`) : "";
+      $(".exercise-category", fragment).innerHTML = `${escapeHtml(exercise.category || "Exercise")}${pairChip}`; $(".exercise-name", fragment).textContent = exercise.name;
       $(".previous-performance", fragment).textContent = previousPerformance(exercise.exerciseId, exercise.name);
       const nextSetIndex = exercise.sets.findIndex(set => !set.done);
       const suggestion = weightSuggestion(exercise, nextSetIndex >= 0 ? nextSetIndex : exercise.sets.length);
@@ -2095,6 +2155,27 @@
   }
 
   function findActiveExercise(id) { return runtime.workout?.exercises?.find(exercise => exercise.id === id); }
+  function setHasUserData(set) { return Boolean(set?.done || String(set?.weight ?? "").trim() || String(set?.reps ?? "").trim() || set?.difficulty); }
+  function applyExerciseSubstitute(exercise, nextIndex) {
+    const options = exercise.substituteOptions || []; if (options.length < 2) return;
+    const selected = options[nextIndex]; if (!selected) return;
+    const libraryExercise = findExerciseByNameIn(state.exercises, selected.name);
+    exercise.substituteIndex = nextIndex; exercise.exerciseId = libraryExercise?.id || selected.exerciseId || exercise.exerciseId; exercise.name = libraryExercise?.name || selected.name;
+    exercise.category = libraryExercise?.category || selected.category || exercise.category; exercise.equipment = libraryExercise?.equipment || selected.equipment || exercise.equipment || "";
+    exercise.sets = exercise.sets.map(set => ({ ...set, weight: "", reps: "", difficulty: "", done: false }));
+    autosaveSession(); closeModal(); renderActiveExercises();
+    toast(`${optionLetter(nextIndex)} ${exercise.pairRole || "option"}: ${exercise.name}`, "good", 3200);
+  }
+  function cycleExerciseSubstitute(exerciseId) {
+    const exercise = findActiveExercise(exerciseId); if (!exercise) return;
+    if (!Array.isArray(exercise.substituteOptions) || exercise.substituteOptions.length < 2) return toast("No substitutes are saved for this movement yet.");
+    const nextIndex = ((number(exercise.substituteIndex) || 0) + 1) % exercise.substituteOptions.length;
+    const next = exercise.substituteOptions[nextIndex];
+    if (exercise.sets.some(setHasUserData)) {
+      return openConfirmModal("Switch exercise option?", `Switch to ${optionLetter(nextIndex)} ${exercise.pairRole || "option"}: ${next.name}? Logged weights, reps, difficulty, and completion marks for this movement will be cleared.`, () => applyExerciseSubstitute(exercise, nextIndex), "Switch and clear sets");
+    }
+    applyExerciseSubstitute(exercise, nextIndex);
+  }
   function findThrowBlock(id) { return runtime.workout?.blocks?.find(block => block.id === id); }
 
   function addExerciseToWorkout(exercise) {
@@ -2232,7 +2313,7 @@
     const sorted = [...groups.entries()].sort((a,b) => (order.indexOf(a[0]) < 0 ? 99 : order.indexOf(a[0])) - (order.indexOf(b[0]) < 0 ? 99 : order.indexOf(b[0])) || a[0].localeCompare(b[0]));
     list.innerHTML = sorted.map(([category, templates]) => `<section class="template-group"><div class="template-group-heading"><span>${escapeHtml(category)}</span><small>${templates.length} plan${templates.length === 1 ? "" : "s"}</small></div>${templates.sort((a,b)=>a.name.localeCompare(b.name)).map(template => {
       const recommended = (template.modeTags || []).includes(mode) && ((template.modeTags || []).includes(venue) || template.sessionType !== "throws");
-      const detail = template.sessionType === "throws" ? (template.blocks || []).map(block => `<li>${escapeHtml(block.name)} — ${block.targetMin}–${block.targetMax} attempts</li>`).join("") : (template.exercises || []).map(item => `<li class="${item.pairGroup ? "template-paired" : ""}">${item.pairGroup ? `<span class="mini-pair-badge">${escapeHtml(item.pairGroup)}${item.pairRole ? ` · ${escapeHtml(item.pairRole)}` : ""}</span>` : ""}${escapeHtml(item.exerciseName)} — ${item.sets} × ${escapeHtml(item.reps || "—")}</li>`).join("");
+      const detail = template.sessionType === "throws" ? (template.blocks || []).map(block => `<li>${escapeHtml(block.name)} — ${block.targetMin}–${block.targetMax} attempts</li>`).join("") : (template.exercises || []).map(item => { const optionCount = substituteNamesFor(item.exerciseName, item.pairRole, item.substitutes).length; return `<li class="${item.pairGroup ? "template-paired" : ""}">${item.pairGroup ? `<span class="mini-pair-badge">A · ${escapeHtml(item.pairRole || "Movement")}</span>` : ""}${escapeHtml(item.exerciseName)} — ${item.sets} × ${escapeHtml(item.reps || "—")}${optionCount > 1 ? `<small class="substitute-count">${optionCount} options</small>` : ""}</li>`; }).join("");
       return `<div class="template-card ${recommended ? "recommended-template" : ""}"><div class="list-row"><div class="grow"><div class="pill-row"><span class="pill">${template.sessionType === "throws" ? "Practice tracker" : "Set tracker"}</span>${template.legacySource === "V3" ? `<span class="pill legacy-plan-pill">V3 classic</span>` : `<span class="pill newest-plan-pill">V7+</span>`}${recommended ? `<span class="pill">Fits current mode</span>` : ""}</div><h3 class="list-title">${escapeHtml(template.name)}</h3><div class="list-meta">${escapeHtml(template.description || "")}</div></div><button class="button primary compact" data-action="start-template" data-id="${template.id}">Start</button></div><ol class="template-exercises">${detail}</ol><div class="template-actions">${template.sessionType === "lift" ? `<button class="button secondary compact" data-action="edit-template" data-id="${template.id}">Edit</button>` : ""}<button class="button secondary compact" data-action="duplicate-template" data-id="${template.id}">Duplicate</button>${template.builtIn ? "" : `<button class="button danger-ghost compact" data-action="delete-template" data-id="${template.id}">Delete</button>`}</div></div>`;
     }).join("")}</section>`).join("");
   }
@@ -2246,7 +2327,7 @@
   }
   function renderLiftTemplateEditor() {
     const template = runtime.templateDraft;
-    openModal("ROUTINE BUILDER", template.name || "New lift routine", `<div class="field-grid three"><label>Name<input id="templateNameInput" value="${escapeHtml(template.name)}" placeholder="Lower Strength"></label><label>Type<select id="templateCategoryInput">${["Strength","Hypertrophy","Power","Plyometrics","Conditioning","Recovery","Custom"].map(category => `<option ${category === (template.category || "Custom") ? "selected" : ""}>${category}</option>`).join("")}</select></label><label>Minutes<input id="templateDurationInput" type="number" min="10" max="180" value="${template.duration || 60}"></label></div><label>Description<textarea id="templateDescriptionInput" rows="2">${escapeHtml(template.description || "")}</textarea></label><div class="section-heading" style="margin-top:16px"><h3 style="margin:0">Exercises</h3><button class="button secondary compact" data-action="template-add-exercise">＋ Add</button></div><div id="templateExerciseRows">${template.exercises.length ? template.exercises.map((item,index) => `<div class="card mini-builder" data-template-item-id="${item.id}"><div class="list-row"><strong>${escapeHtml(item.exerciseName)}</strong><div><button class="icon-button" data-action="template-move-up" data-id="${item.id}" ${index===0?"disabled":""}>↑</button><button class="icon-button" data-action="template-move-down" data-id="${item.id}" ${index===template.exercises.length-1?"disabled":""}>↓</button><button class="icon-button" data-action="template-remove-exercise" data-id="${item.id}">✕</button></div></div><div class="field-grid three"><label>Sets<input type="number" min="1" max="20" value="${item.sets}" data-template-id="${item.id}" data-template-field="sets"></label><label>Reps<input value="${escapeHtml(item.reps)}" data-template-id="${item.id}" data-template-field="reps"></label><label>Rest sec<input type="number" min="0" max="900" value="${item.restSeconds}" data-template-id="${item.id}" data-template-field="restSeconds"></label></div><div class="field-grid two"><label>Pair group<input value="${escapeHtml(item.pairGroup || "")}" maxlength="3" placeholder="A" data-template-id="${item.id}" data-template-field="pairGroup"></label><label>Pair role<select data-template-id="${item.id}" data-template-field="pairRole"><option value="" ${!item.pairRole ? "selected" : ""}>Not paired</option><option value="Power" ${item.pairRole === "Power" ? "selected" : ""}>Power / explosive</option><option value="Strength" ${item.pairRole === "Strength" ? "selected" : ""}>Strength / heavy</option><option value="Support" ${item.pairRole === "Support" ? "selected" : ""}>Support</option></select></label></div><label>Pair instruction<input value="${escapeHtml(item.pairCue || "")}" placeholder="A1 jump → A2 squat" data-template-id="${item.id}" data-template-field="pairCue"></label><label>Note<input value="${escapeHtml(item.notes || "")}" data-template-id="${item.id}" data-template-field="notes"></label></div>`).join("") : `<p class="muted">No exercises yet.</p>`}</div><div class="modal-actions"><button class="button primary" data-action="save-template">Save routine</button><button class="button secondary" data-action="close-modal">Cancel</button></div>`);
+    openModal("ROUTINE BUILDER", template.name || "New lift routine", `<div class="field-grid three"><label>Name<input id="templateNameInput" value="${escapeHtml(template.name)}" placeholder="Lower Strength"></label><label>Type<select id="templateCategoryInput">${["Strength","Hypertrophy","Power","Plyometrics","Conditioning","Recovery","Custom"].map(category => `<option ${category === (template.category || "Custom") ? "selected" : ""}>${category}</option>`).join("")}</select></label><label>Minutes<input id="templateDurationInput" type="number" min="10" max="180" value="${template.duration || 60}"></label></div><label>Description<textarea id="templateDescriptionInput" rows="2">${escapeHtml(template.description || "")}</textarea></label><div class="section-heading" style="margin-top:16px"><h3 style="margin:0">Exercises</h3><button class="button secondary compact" data-action="template-add-exercise">＋ Add</button></div><div id="templateExerciseRows">${template.exercises.length ? template.exercises.map((item,index) => `<div class="card mini-builder" data-template-item-id="${item.id}"><div class="list-row"><strong>${escapeHtml(item.exerciseName)}</strong><div><button class="icon-button" data-action="template-move-up" data-id="${item.id}" ${index===0?"disabled":""}>↑</button><button class="icon-button" data-action="template-move-down" data-id="${item.id}" ${index===template.exercises.length-1?"disabled":""}>↓</button><button class="icon-button" data-action="template-remove-exercise" data-id="${item.id}">✕</button></div></div><div class="field-grid three"><label>Sets<input type="number" min="1" max="20" value="${item.sets}" data-template-id="${item.id}" data-template-field="sets"></label><label>Reps<input value="${escapeHtml(item.reps)}" data-template-id="${item.id}" data-template-field="reps"></label><label>Rest sec<input type="number" min="0" max="900" value="${item.restSeconds}" data-template-id="${item.id}" data-template-field="restSeconds"></label></div><div class="field-grid two"><label>Pair group<input value="${escapeHtml(item.pairGroup || "")}" maxlength="3" placeholder="A" data-template-id="${item.id}" data-template-field="pairGroup"></label><label>Pair role<select data-template-id="${item.id}" data-template-field="pairRole"><option value="" ${!item.pairRole ? "selected" : ""}>Not paired</option><option value="Power" ${item.pairRole === "Power" ? "selected" : ""}>Power / explosive</option><option value="Strength" ${item.pairRole === "Strength" ? "selected" : ""}>Strength / heavy</option><option value="Support" ${item.pairRole === "Support" ? "selected" : ""}>Support</option></select></label></div><label>Pair instruction<input value="${escapeHtml(item.pairCue || "")}" placeholder="A1 jump → A2 squat" data-template-id="${item.id}" data-template-field="pairCue"></label><label>Substitute options<input value="${escapeHtml(parseSubstituteNames(item.substitutes).join(", "))}" placeholder="Front Squat, Trap Bar Deadlift, Box Squat" data-template-id="${item.id}" data-template-field="substitutes"></label><p class="muted small substitute-builder-help">The listed exercise is option A. Each comma-separated substitute becomes B, C, D, and so on.</p><label>Note<input value="${escapeHtml(item.notes || "")}" data-template-id="${item.id}" data-template-field="notes"></label></div>`).join("") : `<p class="muted">No exercises yet.</p>`}</div><div class="modal-actions"><button class="button primary" data-action="save-template">Save routine</button><button class="button secondary" data-action="close-modal">Cancel</button></div>`);
   }
   function renderThrowTemplateEditor() {
     const template = runtime.templateDraft;
@@ -2256,7 +2337,7 @@
     const draft = runtime.templateDraft; if (!draft) return;
     draft.name = $("#templateNameInput")?.value.trim() || draft.name; draft.description = $("#templateDescriptionInput")?.value.trim() || ""; draft.duration = clamp(number($("#templateDurationInput")?.value) || 60, 10, 180);
     if (draft.sessionType === "throws") { draft.implement = $("#throwTemplateImplement")?.value || draft.implement || "Mixed"; draft.category = "Throws"; draft.venue = ["Weight Throw"].includes(draft.implement) ? "indoor" : "outdoor"; if (!draft.blocks?.length) return toast("Add at least one practice block.", "danger"); }
-    else { draft.category = $("#templateCategoryInput")?.value || "Custom"; if (!draft.exercises.length) return toast("Add at least one exercise.", "danger"); }
+    else { draft.category = $("#templateCategoryInput")?.value || "Custom"; draft.exercises = draft.exercises.map(item => ({ ...item, substitutes: parseSubstituteNames(item.substitutes) })); if (!draft.exercises.length) return toast("Add at least one exercise.", "danger"); }
     if (!draft.name) return toast("Give the plan a name.", "danger"); draft.builtIn = false;
     const index = state.templates.findIndex(item => item.id === draft.id); if (index >= 0) state.templates[index] = clone(draft); else state.templates.push(clone(draft));
     saveState(true); closeModal(); renderTemplates(); toast("Plan saved.", "good");
@@ -2274,7 +2355,7 @@
     openModal("EXERCISE LIBRARY", "Add exercise", `<label class="search-field"><span>⌕</span><input id="exercisePickerSearch" value="${escapeHtml(runtime.exercisePickerQuery)}" placeholder="Search exercises" autocomplete="off" autocorrect="off" spellcheck="false"></label><div class="picker-summary"><span id="exercisePickerCount">${exercisePickerMatches().length} exercises</span><span>Search stays focused while you type.</span></div><div class="category-tabs">${exerciseCategories().map(item => `<button class="category-tab ${item === runtime.exercisePickerCategory ? "active" : ""}" data-action="picker-category" data-category="${escapeHtml(item)}">${escapeHtml(item)}</button>`).join("")}</div><div class="exercise-picker-list" id="exercisePickerResults">${exercisePickerRowsHtml()}</div><div class="modal-actions"><button class="button secondary" data-action="new-custom-exercise">＋ Custom exercise</button><button class="button secondary" data-action="close-modal">Close</button></div>`);
     const search = $("#exercisePickerSearch"); search?.addEventListener("input", event => { runtime.exercisePickerQuery = event.target.value; updateExercisePickerResults(); }); setTimeout(() => search?.focus({ preventScroll:true }),80);
   }
-  function chooseExercise(id) { const exercise = state.exercises.find(item => item.id === id); if (!exercise) return; if (runtime.exercisePickerMode === "template") { runtime.templateDraft.exercises.push({ id:uid(), exerciseId:exercise.id, exerciseName:exercise.name, sets:3, reps:"8", restSeconds:state.settings.defaultRestSeconds, notes:"", pairGroup:"", pairRole:"", pairCue:"" }); renderLiftTemplateEditor(); } else addExerciseToWorkout(exercise); }
+  function chooseExercise(id) { const exercise = state.exercises.find(item => item.id === id); if (!exercise) return; if (runtime.exercisePickerMode === "template") { runtime.templateDraft.exercises.push({ id:uid(), exerciseId:exercise.id, exerciseName:exercise.name, sets:3, reps:"8", restSeconds:state.settings.defaultRestSeconds, notes:"", pairGroup:"", pairRole:"", pairCue:"", substitutes:[] }); renderLiftTemplateEditor(); } else addExerciseToWorkout(exercise); }
   function openCustomExerciseForm() { openModal("CUSTOM EXERCISE", "Create exercise", `<label>Name<input id="customExerciseName"></label><label>Category<select id="customExerciseCategory">${exerciseCategories().filter(item=>item!=="All").map(item=>`<option>${escapeHtml(item)}</option>`).join("")}<option>Custom</option></select></label><label>Equipment<input id="customExerciseEquipment"></label><div class="modal-actions"><button class="button primary" data-action="save-custom-exercise">Create and add</button><button class="button secondary" data-action="close-modal">Cancel</button></div>`); }
   function saveCustomExercise() { const name=$("#customExerciseName").value.trim(); if(!name)return toast("Enter an exercise name.","danger"); if(findExerciseByNameIn(state.exercises,name))return toast("That exercise already exists.","danger"); const exercise={id:uid(),name,category:$("#customExerciseCategory").value||"Custom",equipment:$("#customExerciseEquipment").value.trim()||"Other",custom:true}; state.exercises.push(exercise); saveState(true); chooseExercise(exercise.id); }
 
@@ -2336,7 +2417,7 @@
   function toggleGoal(id){const goal=state.goals.find(g=>g.id===id);if(goal){goal.done=!goal.done;saveState(true);renderGoals();}}
   function renderGoals(){const box=$("#goalList");if(!state.goals.length){box.innerHTML=emptyBlock("No goals yet","Add a lift, throws, consistency, or school-life goal.");return;}box.innerHTML=state.goals.map(goal=>{const current=number(goal.current),target=number(goal.target),percent=target?clamp(current/target*100,0,100):goal.done?100:0;return `<div class="goal-card ${goal.done?"complete":""}"><div class="list-row"><div class="grow"><span class="pill">${escapeHtml(goal.category)}</span><h3>${escapeHtml(goal.title)}</h3><p class="muted small">${target?`${current||0} / ${target} ${escapeHtml(goal.unit||"")}`:"Manual goal"}${goal.deadline?` · due ${formatDate(goal.deadline)}`:""}</p></div><button class="icon-button" data-action="edit-goal" data-id="${goal.id}">✎</button></div><div class="goal-progress"><span style="width:${percent}%"></span></div><button class="text-button" data-action="toggle-goal" data-id="${goal.id}">${goal.done?"Mark active":"Mark complete"}</button></div>`;}).join("");}
 
-  function exportBackup(){const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});downloadBlob(blob,`liftlog-v4-backup-${localDate()}.json`);}
+  function exportBackup(){const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});downloadBlob(blob,`liftlog-v9-backup-${localDate()}.json`);}
   function exportCSV(){const rows=[["Session Type","Session","Date","Exercise / Block","Set / Attempt","Weight","Reps","Difficulty / Quality","Mark","Result","Completed","Notes"]];state.workouts.forEach(session=>{if(session.sessionType==="throws"){session.blocks.forEach(block=>block.attempts.forEach((a,index)=>rows.push(["Throws",session.name,session.date,block.name,index+1,"","",a.quality,a.mark,a.result,a.done,session.notes||""])))}else{session.exercises.forEach(exercise=>exercise.sets.forEach((set,index)=>rows.push(["Lift",session.name,session.date,exercise.name,index+1,set.weight,set.reps,set.difficulty,"","",set.done,session.notes||""])))}});const csv=rows.map(row=>row.map(value=>`"${String(value??"").replaceAll('"','""')}"`).join(",")).join("\n");downloadBlob(new Blob([csv],{type:"text/csv"}),`liftlog-v6-${localDate()}.csv`);}
   function downloadBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),500);}
   function importBackup(file){const reader=new FileReader();reader.onload=()=>{try{state=normalizeState(JSON.parse(reader.result));saveState(true);closeModal();applyTheme();renderHome();toast("Backup imported.","good");}catch{toast("That backup file is not valid.","danger");}};reader.readAsText(file);}
@@ -2356,7 +2437,7 @@
     "start-blank":startBlankWorkout,"start-blank-practice":startBlankPractice,"start-week-plan":()=>startWeekPlan(button.dataset.dayIndex),"open-plans":()=>switchView("plans"),"open-history":()=>switchView("history"),"open-coach":()=>switchView("coach"),"resume-draft":resumeDraft,
     "save-readiness":saveReadiness,"start-recommended":startRecommended,"plan-homework":()=>markPlan("homework"),"plan-missed":()=>markPlan("missed"),"open-schedule-builder":openScheduleBuilder,"save-week-schedule":saveWeekSchedule,"reset-construction-schedule":resetConstructionSchedule,
     "open-exercise-picker":()=>openExercisePicker("workout"),"finish-workout":finishWorkout,"finish-practice":finishPractice,"save-draft":saveDraftAction,"discard-workout":discardWorkout,"close-modal":closeModal,"confirm-modal":()=>{const cb=window.__liftlogConfirm;window.__liftlogConfirm=null;cb?.();},
-    "add-set":()=>addSet(button.dataset.exerciseId),"remove-last-set":()=>removeLastSet(button.dataset.exerciseId),"toggle-set":()=>toggleSet(button.dataset.exerciseId,button.dataset.setId),"apply-suggested-weight":()=>applySuggestedWeight(button.dataset.exerciseId,button.dataset.weight),
+    "add-set":()=>addSet(button.dataset.exerciseId),"remove-last-set":()=>removeLastSet(button.dataset.exerciseId),"toggle-set":()=>toggleSet(button.dataset.exerciseId,button.dataset.setId),"apply-suggested-weight":()=>applySuggestedWeight(button.dataset.exerciseId,button.dataset.weight),"cycle-substitute":()=>cycleExerciseSubstitute(button.dataset.exerciseId),
     "exercise-menu":()=>openExerciseMenu(button.dataset.exerciseId),"move-exercise-up":()=>moveExercise(id,-1),"move-exercise-down":()=>moveExercise(id,1),"duplicate-exercise":()=>{const source=findActiveExercise(id);if(!source)return;const copy=clone(source);copy.id=uid();copy.sets=copy.sets.map(set=>({...set,id:uid(),done:false}));runtime.workout.exercises.splice(runtime.workout.exercises.findIndex(item=>item.id===id)+1,0,copy);autosaveSession();closeModal();renderActiveExercises();},"remove-exercise":()=>removeExercise(id),"set-rest-time":()=>setExerciseRest(id),"save-exercise-rest":()=>{const ex=findActiveExercise(id);if(!ex)return;ex.restSeconds=clamp(number($("#exerciseRestInput").value),0,900);autosaveSession();closeModal();renderActiveExercises();},
     "add-attempt":()=>addAttempt(button.dataset.blockId),"remove-attempt":()=>removeAttempt(button.dataset.blockId),"toggle-attempt":()=>toggleAttempt(button.dataset.blockId,button.dataset.attemptId),"add-throw-block":addThrowBlock,"save-throw-block":saveThrowBlock,"remove-throw-block":()=>removeThrowBlock(button.dataset.blockId),
     "new-template":chooseTemplateType,"new-lift-template":()=>{runtime.templateDraft={id:uid(),sessionType:"lift",name:"",category:"Custom",description:"",duration:60,exercises:[]};renderLiftTemplateEditor();},"new-throw-template":()=>{runtime.templateDraft={id:uid(),sessionType:"throws",name:"",category:"Throws",description:"",duration:60,implement:"Discus",venue:"outdoor",blocks:[throwBlock("Power throws","Discus",4,8,"")]};renderThrowTemplateEditor();},"edit-template":()=>openTemplateEditor(id),"start-template":()=>startTemplate(id),"duplicate-template":()=>duplicateTemplate(id),"delete-template":()=>deleteTemplate(id),"template-add-exercise":()=>openExercisePicker("template"),"template-add-block":()=>{runtime.templateDraft.blocks.push(throwBlock("New block",runtime.templateDraft.implement||"Mixed",4,8,""));renderThrowTemplateEditor();},"template-remove-block":()=>{runtime.templateDraft.blocks=runtime.templateDraft.blocks.filter(b=>b.id!==id);renderThrowTemplateEditor();},"save-template":saveTemplate,"template-move-up":()=>moveTemplateExercise(id,-1),"template-move-down":()=>moveTemplateExercise(id,1),"template-remove-exercise":()=>{runtime.templateDraft.exercises=runtime.templateDraft.exercises.filter(item=>item.id!==id);renderLiftTemplateEditor();},
@@ -2375,7 +2456,7 @@
     $("#activeExerciseList").addEventListener("change",event=>{const t=event.target;if(t.dataset.setField){const set=findActiveExercise(t.dataset.exerciseId)?.sets.find(item=>item.id===t.dataset.setId);if(set){set[t.dataset.setField]=t.value;autosaveSession();}}});
     $("#throwBlockList").addEventListener("input",event=>{const t=event.target;if(t.dataset.attemptField){const attempt=findThrowBlock(t.dataset.blockId)?.attempts.find(item=>item.id===t.dataset.attemptId);if(attempt){attempt[t.dataset.attemptField]=t.value;autosaveSession();}}});
     $("#throwBlockList").addEventListener("change",event=>{const t=event.target;if(t.dataset.attemptField){const attempt=findThrowBlock(t.dataset.blockId)?.attempts.find(item=>item.id===t.dataset.attemptId);if(attempt){attempt[t.dataset.attemptField]=t.value;autosaveSession();}}});
-    const syncTemplateField=event=>{const t=event.target;if(t.dataset.templateField&&runtime.templateDraft){const item=runtime.templateDraft.exercises.find(e=>e.id===t.dataset.templateId);if(item)item[t.dataset.templateField]=t.value;}if(t.dataset.blockTemplateField&&runtime.templateDraft){const block=runtime.templateDraft.blocks.find(b=>b.id===t.dataset.blockTemplateId);if(block)block[t.dataset.blockTemplateField]=t.value;}if(t.id==="templateNameInput"&&runtime.templateDraft)runtime.templateDraft.name=t.value;if(t.id==="templateDescriptionInput"&&runtime.templateDraft)runtime.templateDraft.description=t.value;};
+    const syncTemplateField=event=>{const t=event.target;if(t.dataset.templateField&&runtime.templateDraft){const item=runtime.templateDraft.exercises.find(e=>e.id===t.dataset.templateId);if(item)item[t.dataset.templateField]=t.dataset.templateField==="substitutes"?parseSubstituteNames(t.value):t.value;}if(t.dataset.blockTemplateField&&runtime.templateDraft){const block=runtime.templateDraft.blocks.find(b=>b.id===t.dataset.blockTemplateId);if(block)block[t.dataset.blockTemplateField]=t.value;}if(t.id==="templateNameInput"&&runtime.templateDraft)runtime.templateDraft.name=t.value;if(t.id==="templateDescriptionInput"&&runtime.templateDraft)runtime.templateDraft.description=t.value;};
     $("#modalContent").addEventListener("input",syncTemplateField);$("#modalContent").addEventListener("change",syncTemplateField);
     $("#planSearchInput").addEventListener("input",event=>{runtime.planSearchQuery=event.target.value;renderTemplates();});$("#planCategoryFilter").addEventListener("change",event=>{runtime.planCategory=event.target.value;renderTemplates();});$("#clearPlanSearchButton").addEventListener("click",()=>{runtime.planSearchQuery="";runtime.planCategory="All";$("#planSearchInput").value="";renderTemplates();$("#planSearchInput").focus({preventScroll:true});});
     $("#historySearchInput").addEventListener("input",renderHistory);$("#historyMonthFilter").addEventListener("change",renderHistory);$("#progressExerciseSelect").addEventListener("change",renderProgressDetails);$("#chartMetricSelect").addEventListener("change",renderProgressChart);$("#trainingModeSelect").addEventListener("change",setTrainingMode);$("#venueModeSelect").addEventListener("change",setTrainingMode);$("#customScheduleToggle").addEventListener("change",toggleCustomSchedule);

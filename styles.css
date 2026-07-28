@@ -797,7 +797,7 @@ canvas { display: block; width: 100%; height: auto; margin-top: 10px; }
 }
 
 
-/* V8 searchable plan library */
+/* Searchable plan library */
 .plan-library-tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(160px,220px);gap:12px;align-items:end;margin:16px 0 8px}
 .plan-search-field{margin:0;min-height:48px}
 .plan-category-filter{margin:0;color:var(--muted);font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
@@ -806,3 +806,38 @@ canvas { display: block; width: 100%; height: auto; margin-top: 10px; }
 .legacy-plan-pill{border-color:color-mix(in srgb,var(--accent) 55%,transparent);background:color-mix(in srgb,var(--accent) 14%,var(--surface-2));font-weight:800}
 .newest-plan-pill{border-color:color-mix(in srgb,var(--good) 45%,transparent);background:color-mix(in srgb,var(--good) 10%,var(--surface-2));font-weight:800}
 @media(max-width:620px){.plan-library-tools{grid-template-columns:1fr}.plan-category-filter{display:block}.plan-search-summary{align-items:center}}
+
+/* LiftLog V9 substitute cycling */
+.substitute-cycle-button {
+  border: 1px solid color-mix(in srgb, var(--accent) 52%, transparent);
+  cursor: pointer;
+  font: inherit;
+  line-height: 1;
+  transition: transform .16s ease, background .16s ease, border-color .16s ease;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.substitute-cycle-button:hover,
+.substitute-cycle-button:focus-visible {
+  background: color-mix(in srgb, var(--accent) 22%, var(--surface));
+  border-color: var(--accent);
+  outline: none;
+}
+.substitute-cycle-button:active { transform: scale(.96); }
+.substitute-cycle-button span { font-size: .75rem; margin-left: 2px; }
+.substitute-count {
+  display: inline-flex;
+  margin-left: 8px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: .64rem;
+  font-weight: 850;
+  vertical-align: middle;
+}
+.substitute-builder-help { margin: -4px 0 10px; }
+@media (max-width: 560px) {
+  .substitute-cycle-button { min-height: 30px; padding: 5px 9px; }
+  .substitute-count { display: inline-flex; margin-top: 5px; }
+}
