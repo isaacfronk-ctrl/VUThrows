@@ -1,0 +1,31 @@
+{
+  "id": "./",
+  "name": "LiftLog V8 Power & Throws Coach",
+  "short_name": "LiftLog",
+  "description": "Offline-first adaptive lifting and throws coach with the complete V3 and V7 exercise and plan libraries, searchable programming, power-contrast pairings, smart load recommendations, practice coaching, goals, and custom themes.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#070b12",
+  "theme_color": "#0a0f1a",
+  "categories": [
+    "fitness",
+    "sports",
+    "health"
+  ],
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

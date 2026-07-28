@@ -1,0 +1,34 @@
+LIFTLOG V8 — START HERE
+
+BACK UP FIRST
+1. Open your current LiftLog app.
+2. Open Settings.
+3. Choose Export full backup and save the JSON file.
+
+UPDATE GITHUB
+1. Download and unzip LiftLog V8 on your laptop.
+2. Open your GitHub liftlog repository.
+3. Choose Add file > Upload files.
+4. Drag every file from inside the unzipped folder into GitHub.
+5. Commit the changes directly to main.
+6. Wait for the Pages deployment under Actions to finish successfully.
+7. Open the published site in Safari and refresh it.
+
+IF THE OLD VERSION STILL APPEARS
+- Close the Home Screen app completely.
+- Open the normal website in Safari and refresh it.
+- Wait about a minute and reopen the Home Screen app.
+- If necessary, remove the Home Screen icon and add it again. Your data lives in Safari storage, but keep the exported backup as protection.
+
+V8 HIGHLIGHTS
+- Premium branded interface and interactive seven-day training calendar.
+- Clear A1/A2 power-contrast pairing during workouts.
+- Pair-group support when creating your own routines.
+- Smarter weight recommendations using recent performance, rep targets, difficulty, readiness, confidence, and trend.
+- Conservative power-exercise progression so speed and technique stay the priority.
+- Live discus, shot put, hammer, and weight-throw coaching.
+- Per-block guidance on whether to continue, simplify, or stop the practice block.
+- Updated construction, school, off-season, and in-season planning.
+
+DATA
+V8 uses the same browser database and automatically migrates LiftLog V2 through V6 data. Completed workouts, throws practices, goals, readiness logs, custom exercises, custom routines, themes, and schedule settings are preserved. Built-in plans are refreshed to the V8 versions.

@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0f1a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="LiftLog">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="description" content="Premium adaptive lifting and throws coaching with power-contrast training, a weekly calendar, smarter load recommendations, technical practice coaching, goals, and offline support.">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+  <link rel="icon" href="./icon-192.png">
+  <link rel="stylesheet" href="./styles.css">
+  <title>LiftLog V8</title>
+</head>
+<body>
+  <div id="appShell">
+    <header class="app-header">
+      <div class="brand-lockup">
+        <img class="brand-mark" src="./apple-touch-icon.png" alt="" aria-hidden="true">
+        <div>
+          <p class="eyebrow" id="headerEyebrow">LIFTLOG</p>
+          <h1 id="headerTitle">Dashboard</h1>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="icon-button" id="timerHeaderButton" aria-label="Open rest timer" title="Rest timer">
+          <span aria-hidden="true">⏱</span>
+          <small id="timerHeaderText"></small>
+        </button>
+        <button class="icon-button" id="settingsButton" aria-label="Open settings" title="Settings">⚙</button>
+      </div>
+    </header>
+
+    <main id="mainContent" tabindex="-1">
+      <section class="view active" id="homeView" data-view="home" aria-labelledby="headerTitle">
+        <article class="hero-card card">
+          <div>
+            <span class="status-chip">READY WHEN YOU ARE</span>
+            <h2>Train with a plan.<br>Track every set.</h2>
+            <p>Adaptive lifting, power-contrast, and throws plans with readiness scoring, live tracking, weight suggestions, goals, and progress—all stored privately on your device.</p>
+          </div>
+          <div class="hero-actions">
+            <button class="button primary large" data-action="start-blank">Start workout</button>
+            <button class="button secondary" data-action="open-plans">Choose a routine</button>
+          </div>
+        </article>
+
+        <div id="resumeDraftCard"></div>
+
+        <div class="metric-grid" id="homeMetricGrid"></div>
+
+        <article class="card week-calendar-card">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">THIS WEEK</p>
+              <h2>Training calendar</h2>
+              <p class="muted small">Your mode, custom schedule, readiness, and completed sessions in one view.</p>
+            </div>
+            <button class="button secondary compact" data-action="open-coach">Adjust</button>
+          </div>
+          <div id="homeWeekCalendar" class="week-calendar" aria-label="This week's training schedule"></div>
+        </article>
+
+        <article class="card">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">CONSISTENCY</p>
+              <h2>Last 14 days</h2>
+            </div>
+            <span class="muted small" id="activitySummary"></span>
+          </div>
+          <div class="activity-strip" id="activityStrip" aria-label="Workout activity over the last fourteen days"></div>
+        </article>
+
+        <article class="card">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">RECENT</p>
+              <h2>Workout history</h2>
+            </div>
+            <button class="text-button" data-action="open-history">See all</button>
+          </div>
+          <div id="recentWorkouts"></div>
+        </article>
+      </section>
+
+
+      <section class="view" id="coachView" data-view="coach" aria-labelledby="headerTitle">
+        <article class="card coach-hero">
+          <div class="section-heading">
+            <div><p class="eyebrow">ADAPTIVE COACH</p><h2>Today’s readiness</h2></div>
+            <div class="score-badge" id="readinessScoreBadge"><strong>—</strong><span>/100</span></div>
+          </div>
+          <p class="muted" id="readinessSummary">Complete a quick check-in and LiftLog will scale today’s plan to your recovery, work, classes, homework, and available time.</p>
+          <div class="readiness-meter"><span id="readinessMeterFill"></span></div>
+        </article>
+
+        <article class="card">
+          <div class="section-heading"><div><p class="eyebrow">DAILY CHECK-IN</p><h2>Recovery, schedule, and homework</h2></div></div>
+          <div class="field-grid four readiness-grid">
+            <label>Sleep last night (hr)<input id="coachSleepInput" type="number" inputmode="decimal" min="0" max="14" step="0.25" placeholder="7.5"></label>
+            <label>Energy today<select id="coachEnergyInput"><option value="3">Okay</option><option value="5">Great</option><option value="4">Good</option><option value="2">Low</option><option value="1">Drained</option></select></label>
+            <label>Soreness today<select id="coachSorenessInput"><option value="2">Light</option><option value="1">None</option><option value="3">Moderate</option><option value="4">High</option><option value="5">Very high</option></select></label>
+            <label>Stress today<select id="coachStressInput"><option value="2">Low</option><option value="1">Very low</option><option value="3">Moderate</option><option value="4">High</option><option value="5">Very high</option></select></label>
+            <label>Work today (hr)<input id="coachWorkInput" type="number" inputmode="decimal" min="0" max="18" step="0.5" placeholder="9.5"></label>
+            <label>Class today (hr)<input id="coachClassInput" type="number" inputmode="decimal" min="0" max="14" step="0.5" placeholder="0"></label>
+            <label>Homework expected (hr)<input id="coachHomeworkHoursInput" type="number" inputmode="decimal" min="0" max="16" step="0.5" placeholder="0"></label>
+            <label>Classes with work due<input id="coachClassesDueInput" type="number" inputmode="numeric" min="0" max="8" step="1" value="0"></label>
+            <label>Major deadlines next 48 hr<input id="coachDeadlinesInput" type="number" inputmode="numeric" min="0" max="6" step="1" value="0"></label>
+            <label>Time available<select id="coachTimeInput"><option value="90">90+ min</option><option value="75">75 min</option><option value="60">60 min</option><option value="45" selected>45 min</option><option value="30">30 min</option><option value="20">20 min</option></select></label>
+            <label>Last night’s desserts / sugary snacks<input id="coachDessertInput" type="number" inputmode="numeric" min="0" max="12" step="1" value="0"></label>
+            <label>Last night’s alcoholic drinks<input id="coachAlcoholInput" type="number" inputmode="numeric" min="0" max="20" step="1" value="0"></label>
+          </div>
+          <div class="safety-note"><strong>Previous-night recovery:</strong> Desserts and drinks are attached to last night so the coach can adjust the next day. One dessert does not ruin training. Alcohol only lowers the recovery estimate; LiftLog never recommends drinking.</div>
+          <button class="button primary full" data-action="save-readiness">Calculate readiness and plan</button>
+        </article>
+
+        <article class="card">
+          <div class="section-heading"><div><p class="eyebrow">TRAINING MODE</p><h2>Current phase</h2></div></div>
+          <div class="field-grid two">
+            <label>Schedule mode<select id="trainingModeSelect">
+              <option value="offseason">Off-season</option><option value="inseason">In-season</option><option value="work">Work / construction</option><option value="school">School semester</option><option value="exam">Exam / deadline week</option>
+            </select></label>
+            <label>Throws setting<select id="venueModeSelect"><option value="outdoor">Outdoor</option><option value="indoor">Indoor</option></select></label>
+          </div>
+          <div id="modeDescription" class="warning-box"></div>
+        </article>
+
+        <article class="card">
+          <div class="section-heading"><div><p class="eyebrow">SCHEDULE BUILDER</p><h2>Fit training around your week</h2></div><button class="button secondary compact" data-action="open-schedule-builder">Edit week</button></div>
+          <label class="check-line"><input id="customScheduleToggle" type="checkbox"> Use my custom weekly schedule</label>
+          <div id="schedulePlannerSummary" class="warning-box"></div>
+        </article>
+
+        <article class="card" id="todayPlanCard">
+          <div class="section-heading"><div><p class="eyebrow">TODAY</p><h2>Your adjusted plan</h2></div><span class="pill" id="todayPlanDuration"></span></div>
+          <div id="todayPlanContent"></div>
+          <div class="plan-action-grid">
+            <button class="button primary" data-action="start-recommended">Start today’s plan</button>
+            <button class="button secondary" data-action="plan-homework">Heavy homework / short on time</button>
+            <button class="button danger-ghost" data-action="plan-missed">Didn’t get to it</button>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="section-heading"><div><p class="eyebrow">WEEK AT A GLANCE</p><h2>Auto-adjusting schedule</h2></div></div>
+          <div id="weeklyPlanList"></div>
+        </article>
+
+        <article class="card">
+          <div class="section-heading"><div><p class="eyebrow">FUELING</p><h2>Season plan</h2></div></div>
+          <div id="nutritionPlan"></div>
+        </article>
+
+        <article class="card">
+          <div class="section-heading"><div><p class="eyebrow">GOALS</p><h2>What you’re chasing</h2></div><button class="button primary compact" data-action="new-goal">＋ Goal</button></div>
+          <div id="goalList"></div>
+        </article>
+      </section>
+
+      <section class="view" id="trainView" data-view="train" aria-labelledby="headerTitle">
+        <div id="trainEmptyState" class="empty-state card">
+          <div class="empty-icon">🏋️</div>
+          <h2>No workout in progress</h2>
+          <p>Start a blank session, resume a saved draft, or launch one of your routines.</p>
+          <div class="button-stack">
+            <button class="button primary full" data-action="start-blank">Start blank lift</button>
+            <button class="button secondary full" data-action="start-blank-practice">Start blank throws practice</button>
+            <button class="button secondary full" data-action="open-plans">Choose a planned session</button>
+          </div>
+        </div>
+
+        <div id="activeWorkoutArea" hidden>
+          <article class="card workout-overview">
+            <div class="workout-title-row">
+              <div class="grow">
+                <label class="field-label" for="workoutNameInput">Workout name</label>
+                <input class="title-input" id="workoutNameInput" autocomplete="off" placeholder="Upper Strength">
+              </div>
+              <span class="live-chip">LIVE</span>
+            </div>
+            <div class="field-grid three">
+              <label>Date<input id="workoutDateInput" type="date"></label>
+              <label>Start<input id="workoutStartInput" type="time"></label>
+              <label>Duration<input id="workoutDurationDisplay" value="0:00" readonly></label>
+            </div>
+            <details class="wellness-details">
+              <summary>Readiness and session notes</summary>
+              <div class="field-grid four">
+                <label>Body weight<input id="bodyWeightInput" type="number" inputmode="decimal" min="0" step="0.1" placeholder="—"></label>
+                <label>Sleep<input id="sleepInput" type="number" inputmode="decimal" min="0" max="24" step="0.1" placeholder="hrs"></label>
+                <label>Energy<input id="energyInput" type="number" inputmode="numeric" min="1" max="10" step="1" placeholder="1–10"></label>
+                <label>Soreness<input id="sorenessInput" type="number" inputmode="numeric" min="1" max="10" step="1" placeholder="1–10"></label>
+              </div>
+              <label>Workout notes<textarea id="workoutNotesInput" rows="3" placeholder="Technique cues, pain, how you felt, next-session goals…"></textarea></label>
+            </details>
+          </article>
+
+          <article class="card power-guide" id="powerSessionGuide" hidden></article>
+
+          <div id="activeExerciseList"></div>
+
+          <button class="button secondary full add-exercise-button" data-action="open-exercise-picker">＋ Add exercise</button>
+
+          <article class="card finish-card">
+            <div>
+              <h2>Finish strong</h2>
+              <p id="workoutLiveSummary" class="muted">No completed sets yet.</p>
+            </div>
+            <div class="finish-actions">
+              <button class="button primary" data-action="finish-workout">Finish workout</button>
+              <button class="button secondary" data-action="save-draft">Save draft</button>
+              <button class="button danger-ghost" data-action="discard-workout">Discard</button>
+            </div>
+          </article>
+        </div>
+
+        <div id="activeThrowPracticeArea" hidden>
+          <article class="card workout-overview">
+            <div class="workout-title-row">
+              <div class="grow"><label class="field-label" for="practiceNameInput">Practice name</label><input class="title-input" id="practiceNameInput" autocomplete="off" placeholder="Discus Technique"></div>
+              <span class="live-chip">PRACTICE</span>
+            </div>
+            <div class="field-grid three">
+              <label>Date<input id="practiceDateInput" type="date"></label>
+              <label>Start<input id="practiceStartInput" type="time"></label>
+              <label>Duration<input id="practiceDurationDisplay" value="0:00" readonly></label>
+            </div>
+            <div class="field-grid three">
+              <label>Implement<select id="practiceImplementInput"><option>Discus</option><option>Shot Put</option><option>Hammer</option><option>Weight Throw</option><option>Medicine Ball</option><option>Mixed</option></select></label>
+              <label>Setting<select id="practiceVenueInput"><option value="outdoor">Outdoor</option><option value="indoor">Indoor</option></select></label>
+              <label>Mark unit<select id="practiceMarkUnitInput"><option value="ft">Feet</option><option value="m">Meters</option></select></label>
+            </div>
+            <details class="wellness-details"><summary>Conditions and practice notes</summary>
+              <div class="field-grid two"><label>Conditions<input id="practiceConditionsInput" placeholder="Wind, temperature, surface…"></label><label>Readiness<input id="practiceReadinessDisplay" readonly></label></div>
+              <label>Practice notes<textarea id="practiceNotesInput" rows="3" placeholder="Main cue, technical focus, what improved…"></textarea></label>
+            </details>
+          </article>
+          <article class="card practice-coach-card" id="practiceCoachCard"></article>
+          <div id="throwBlockList"></div>
+          <button class="button secondary full add-exercise-button" data-action="add-throw-block">＋ Add practice block</button>
+          <article class="card finish-card">
+            <div><h2>Finish the practice</h2><p id="practiceLiveSummary" class="muted">No completed throws yet.</p></div>
+            <div class="finish-actions">
+              <button class="button primary" data-action="finish-practice">Finish practice</button>
+              <button class="button secondary" data-action="save-draft">Save draft</button>
+              <button class="button danger-ghost" data-action="discard-workout">Discard</button>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="view" id="plansView" data-view="plans" aria-labelledby="headerTitle">
+        <article class="card">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">PROGRAMMING</p>
+              <h2>Sessions and practices</h2>
+            </div>
+            <button class="button primary compact" data-action="new-template">＋ New</button>
+          </div>
+          <p class="muted">Choose from the complete V3 classics and the newest adaptive V7 plans. Search by plan, exercise, event, category, or training goal.</p>
+          <div class="plan-library-tools">
+            <label class="search-field plan-search-field"><span aria-hidden="true">⌕</span><input id="planSearchInput" placeholder="Search plans or exercises…" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Search training plans"></label>
+            <label class="plan-category-filter">Category<select id="planCategoryFilter"><option value="All">All categories</option></select></label>
+          </div>
+          <div class="picker-summary plan-search-summary"><span id="planSearchCount">All plans</span><button class="text-button" id="clearPlanSearchButton" type="button">Clear search</button></div>
+          <div id="templateList"></div>
+        </article>
+      </section>
+
+      <section class="view" id="historyView" data-view="history" aria-labelledby="headerTitle">
+        <article class="card">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">LOGBOOK</p>
+              <h2>Completed sessions</h2>
+            </div>
+            <button class="button secondary compact" data-action="export-csv">Export CSV</button>
+          </div>
+          <div class="history-filters">
+            <label class="search-field"><span>⌕</span><input id="historySearchInput" placeholder="Search sessions, exercises, or practice blocks"></label>
+            <select id="historyMonthFilter" aria-label="Filter workout history by month">
+              <option value="all">All months</option>
+            </select>
+          </div>
+          <div id="historyList"></div>
+        </article>
+      </section>
+
+      <section class="view" id="progressView" data-view="progress" aria-labelledby="headerTitle">
+        <article class="card">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">ANALYTICS</p>
+              <h2>Strength progress</h2>
+            </div>
+          </div>
+          <label>Exercise
+            <select id="progressExerciseSelect"></select>
+          </label>
+          <div id="progressMetricCards" class="metric-grid"></div>
+          <div class="chart-wrap">
+            <div class="chart-heading">
+              <div>
+                <h3 id="chartTitle">Estimated 1RM</h3>
+                <p class="muted small" id="chartSubtitle"></p>
+              </div>
+              <select id="chartMetricSelect" aria-label="Choose chart metric">
+                <option value="e1rm">Estimated 1RM</option>
+                <option value="maxWeight">Top weight</option>
+                <option value="volume">Session volume</option>
+              </select>
+            </div>
+            <canvas id="progressChart" width="900" height="420" aria-label="Exercise progress chart"></canvas>
+          </div>
+          <div id="progressSessionList"></div>
+        </article>
+
+        <article class="card">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">BODYWEIGHT</p>
+              <h2>Weight trend</h2>
+            </div>
+          </div>
+          <canvas id="bodyWeightChart" width="900" height="360" aria-label="Bodyweight chart"></canvas>
+          <div id="bodyWeightSummary" class="muted small"></div>
+        </article>
+
+        <article class="card">
+          <div class="section-heading"><div><p class="eyebrow">THROWS</p><h2>Practice progress</h2></div></div>
+          <div id="throwProgressContent"></div>
+        </article>
+      </section>
+    </main>
+
+    <nav class="bottom-nav six" aria-label="Main navigation">
+      <button class="nav-item active" data-nav="home"><span>⌂</span><small>Home</small></button>
+      <button class="nav-item" data-nav="coach"><span>◎</span><small>Coach</small></button>
+      <button class="nav-item" data-nav="train"><span>＋</span><small>Train</small></button>
+      <button class="nav-item" data-nav="plans"><span>▦</span><small>Plans</small></button>
+      <button class="nav-item" data-nav="history"><span>◷</span><small>Log</small></button>
+      <button class="nav-item" data-nav="progress"><span>↗</span><small>Progress</small></button>
+    </nav>
+  </div>
+
+  <div class="modal-backdrop" id="modalBackdrop" hidden>
+    <section class="modal-sheet" id="modalSheet" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <header class="modal-header">
+        <div>
+          <p class="eyebrow" id="modalEyebrow"></p>
+          <h2 id="modalTitle"></h2>
+        </div>
+        <button class="icon-button" id="closeModalButton" aria-label="Close dialog">✕</button>
+      </header>
+      <div class="modal-content" id="modalContent"></div>
+    </section>
+  </div>
+
+  <div class="timer-drawer" id="timerDrawer" hidden aria-live="polite">
+    <div class="timer-ring" id="timerRing">
+      <div>
+        <span id="timerDisplay">02:00</span>
+        <small>REST</small>
+      </div>
+    </div>
+    <div class="timer-actions">
+      <button class="button secondary compact" data-timer-add="-15">−15</button>
+      <button class="button primary" id="timerToggleButton">Start</button>
+      <button class="button secondary compact" data-timer-add="15">+15</button>
+    </div>
+    <div class="timer-presets">
+      <button data-timer-preset="60">1:00</button>
+      <button data-timer-preset="90">1:30</button>
+      <button data-timer-preset="120">2:00</button>
+      <button data-timer-preset="180">3:00</button>
+    </div>
+    <button class="text-button" id="closeTimerButton">Close timer</button>
+  </div>
+
+  <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="true"></div>
+
+  <template id="exerciseCardTemplate">
+    <article class="exercise-card card">
+      <div class="exercise-card-header">
+        <div class="grow">
+          <p class="exercise-category"></p>
+          <h2 class="exercise-name"></h2>
+          <p class="previous-performance muted small"></p><div class="weight-suggestion"></div>
+        </div>
+        <button class="icon-button exercise-menu-button" aria-label="Exercise options">•••</button>
+      </div>
+      <div class="set-table-header">
+        <span>SET</span><span>TYPE</span><span>WEIGHT</span><span>REPS</span><span>DIFFICULTY</span><span>DONE</span>
+      </div>
+      <div class="set-list"></div>
+      <div class="exercise-footer">
+        <div class="set-buttons">
+          <button class="button secondary compact add-set-button">＋ Add set</button>
+          <button class="button secondary compact remove-set-button">− Last</button>
+        </div>
+        <label class="inline-note"><span>Note</span><input class="exercise-note-input" placeholder="Cue or note"></label>
+      </div>
+    </article>
+  </template>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>

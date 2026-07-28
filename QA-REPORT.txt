@@ -1,0 +1,16 @@
+LiftLog V8 QA Report
+
+Validated
+- JavaScript syntax
+- Manifest JSON
+- Service-worker cache version
+- ZIP integrity
+- Complete V3 exercise-name coverage inside V8
+- All unique V3 plan names included
+- V7 plans retained
+- Live plan search and category filter IDs are unique
+- Search field remains mounted while only plan results rerender
+- Existing schema migration path retained
+
+Final device note
+GitHub Pages and iPhone Safari caching can keep an older service worker briefly. After deployment, refresh the site in Safari before reopening the Home Screen app.

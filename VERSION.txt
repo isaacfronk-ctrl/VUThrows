@@ -1,0 +1,11 @@
+LiftLog V8.0.0 — Complete Plan Library
+
+New in V8
+- Keeps every V7 feature and adaptive coaching behavior
+- Includes the complete V3 exercise library alongside the expanded V7 library
+- Restores every unique V3 plan as a built-in V3 Classic
+- Converts V3 throwing plans to the newer attempt-by-attempt practice tracker
+- Adds live plan search by plan name, exercise, event, category, equipment cue, or goal
+- Adds category filtering, plan counts, and clear-search controls
+- Search input updates only the result list, preventing the old one-letter focus bug
+- Existing workouts, custom plans, goals, schedules, themes, and readiness data migrate automatically
