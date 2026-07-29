@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "LiftLog V10 Power, Warm-Up & Throws Coach",
+  "name": "LiftLog V11 Rep-Max, Warm-Up & Throws Coach",
   "short_name": "LiftLog",
-  "description": "Offline-first adaptive lifting and throws coach with searchable plans, power-contrast substitutions, guided warm-ups and cooldowns, smart load recommendations, practice coaching, goals, and custom themes.",
+  "description": "Offline-first adaptive lifting and throws coach with a saved rep-max load algorithm, searchable plans, power-contrast substitutions, guided warm-ups and cooldowns, smart workout recommendations, practice coaching, goals, and custom themes.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

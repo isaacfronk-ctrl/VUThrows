@@ -843,7 +843,7 @@ canvas { display: block; width: 100%; height: auto; margin-top: 10px; }
 }
 
 
-/* LiftLog V10 guided warm-ups, cooldowns, and pre-session clock */
+/* LiftLog V10 base: guided warm-ups, cooldowns, and pre-session clock */
 .prep-header-button {
   border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
   background: linear-gradient(145deg, var(--accent-soft), var(--panel));
@@ -1225,3 +1225,59 @@ body.prep-open { overflow: hidden; }
   .prep-main-controls { gap: 5px; }
   .prep-main-controls .button { padding-left: 7px; padding-right: 7px; font-size: .76rem; }
 }
+
+
+/* V11 rep-max load calculator */
+.load-calculator-card {
+  overflow: hidden;
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
+  background: linear-gradient(145deg, var(--accent-soft), var(--panel) 52%);
+}
+.load-calculator-fields { align-items: end; }
+.load-calculator-result {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) repeat(2, minmax(0, .8fr));
+  gap: 9px;
+  margin: 15px 0 11px;
+}
+.load-result-primary,
+.load-result-stat {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--panel) 94%, transparent);
+}
+.load-result-primary { display: flex; flex-direction: column; justify-content: center; }
+.load-result-primary > span,
+.load-result-stat > span { color: var(--muted); font-size: .68rem; font-weight: 750; text-transform: uppercase; letter-spacing: .06em; }
+.load-result-primary strong { margin: 4px 0 2px; font-size: clamp(2rem, 8vw, 3rem); line-height: .95; letter-spacing: -.06em; }
+.load-result-primary small,
+.load-result-stat small { color: var(--muted); line-height: 1.35; }
+.load-result-stat strong { display: block; margin: 6px 0 3px; font-size: 1.2rem; letter-spacing: -.035em; }
+.load-calculator-empty { grid-column: 1 / -1; padding: 22px 14px; border: 1px dashed var(--line-strong); border-radius: 16px; color: var(--muted); text-align: center; }
+.load-calculator-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.rep-load-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 18px 0 9px; }
+.rep-load-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.rep-load-button {
+  min-width: 0;
+  padding: 11px 7px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel-2);
+  color: var(--text);
+  text-align: center;
+  cursor: pointer;
+}
+.rep-load-button.active { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 15%, transparent) inset; }
+.rep-load-button strong { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 1.06rem; letter-spacing: -.03em; white-space: nowrap; }
+.rep-load-button span { display: block; margin-top: 3px; color: var(--muted); font-size: .64rem; font-weight: 740; }
+.rep-load-button small { display: block; margin-top: 2px; color: var(--faint); font-size: .58rem; }
+
+@media (max-width: 650px) {
+  .load-calculator-result { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .load-result-primary { grid-column: 1 / -1; text-align: center; }
+  .rep-load-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .load-calculator-actions { display: grid; }
+}
+.load-calculator-card .section-heading > .pill { flex: 0 0 auto; white-space: nowrap; }

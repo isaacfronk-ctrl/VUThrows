@@ -8,12 +8,12 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="LiftLog">
   <meta name="format-detection" content="telephone=no">
-  <meta name="description" content="Premium adaptive lifting and throws coaching with power-contrast training, a weekly calendar, smarter load recommendations, technical practice coaching, goals, and offline support.">
+  <meta name="description" content="Premium adaptive lifting and throws coaching with rep-max load calculations, power-contrast training, guided warm-ups, technical practice coaching, goals, and offline support.">
   <link rel="manifest" href="./manifest.json">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
   <link rel="icon" href="./icon-192.png">
   <link rel="stylesheet" href="./styles.css">
-  <title>LiftLog V10</title>
+  <title>LiftLog V11</title>
 </head>
 <body>
   <div id="appShell">
@@ -301,6 +301,33 @@
       </section>
 
       <section class="view" id="progressView" data-view="progress" aria-labelledby="headerTitle">
+        <article class="card load-calculator-card" id="loadCalculatorCard">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">V11 REP-MAX ALGORITHM</p>
+              <h2>Max-to-working-weight calculator</h2>
+              <p class="muted small">Save a workout max, choose the target reps, and LiftLog converts the supplied chart into a plate-ready suggestion.</p>
+            </div>
+            <span class="pill">2–12 reps</span>
+          </div>
+          <div class="field-grid three load-calculator-fields">
+            <label>Exercise<select id="loadCalcExerciseSelect" aria-label="Exercise for max calculator"></select></label>
+            <label>Workout max (<span id="loadCalcUnitLabel">lb</span>)<input id="loadCalcMaxInput" type="number" inputmode="decimal" min="0" step="0.5" placeholder="315"></label>
+            <label>Target reps<select id="loadCalcRepsSelect" aria-label="Target repetitions">
+              <option value="12">12 reps — 65%</option><option value="10">10 reps — 70%</option><option value="8">8 reps — 75%</option><option value="6">6 reps — 78%</option><option value="5" selected>5 reps — 80%</option><option value="4">4 reps — 83%</option><option value="3">3 reps — 85%</option><option value="2">2 reps — 90%</option>
+            </select></label>
+          </div>
+          <div id="loadCalcResult" class="load-calculator-result" aria-live="polite"></div>
+          <div class="load-calculator-actions">
+            <button class="button primary" data-action="save-strength-max">Save max for exercise</button>
+            <button class="button secondary" data-action="use-history-max">Use best logged estimate</button>
+            <button class="button danger-ghost" id="clearStrengthMaxButton" data-action="clear-strength-max" hidden>Clear saved max</button>
+          </div>
+          <div class="rep-load-heading"><strong>Full chart from this max</strong><span class="muted small">Tap a rep target to select it</span></div>
+          <div id="repLoadGrid" class="rep-load-grid"></div>
+          <div class="safety-note"><strong>How it works:</strong> 12 reps = 65%, 10 = 70%, 8 = 75%, 6 = 78%, 5 = 80%, 4 = 83%, 3 = 85%, and 2 = 90%. The calculator shows the chart number and rounds the main suggestion to the app’s normal loading increment. Saved maxes also strengthen live workout suggestions.</div>
+        </article>
+
         <article class="card">
           <div class="section-heading">
             <div>

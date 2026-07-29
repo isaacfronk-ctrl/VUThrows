@@ -3,8 +3,8 @@
 
   const APP_KEY = "liftlog_v2_data";
   const OLD_APP_KEY = "liftlog_data_v1";
-  const SCHEMA_VERSION = 10;
-  const APP_VERSION = "10.0.0";
+  const SCHEMA_VERSION = 11;
+  const APP_VERSION = "11.0.0";
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -58,6 +58,27 @@
     const w = number(weight), r = number(reps);
     if (!w || !r) return 0;
     return r === 1 ? w : w * (1 + r / 30);
+  };
+  const REP_MAX_TABLE = Object.freeze([
+    { reps: 12, percent: .65 }, { reps: 10, percent: .70 }, { reps: 8, percent: .75 }, { reps: 6, percent: .78 },
+    { reps: 5, percent: .80 }, { reps: 4, percent: .83 }, { reps: 3, percent: .85 }, { reps: 2, percent: .90 }
+  ]);
+  const repMaxPercent = reps => {
+    const target = clamp(number(reps) || 5, 1, 12);
+    if (target <= 1) return 1;
+    const exact = REP_MAX_TABLE.find(item => item.reps === target);
+    if (exact) return exact.percent;
+    const ascending = [{ reps: 1, percent: 1 }, ...REP_MAX_TABLE].sort((a, b) => a.reps - b.reps);
+    const upperIndex = ascending.findIndex(item => item.reps > target);
+    if (upperIndex < 1) return ascending.at(-1).percent;
+    const lower = ascending[upperIndex - 1], upper = ascending[upperIndex];
+    const share = (target - lower.reps) / (upper.reps - lower.reps);
+    return lower.percent + (upper.percent - lower.percent) * share;
+  };
+  const convertWeightUnit = (value, fromUnit, toUnit) => {
+    const amount = number(value);
+    if (!amount || !fromUnit || fromUnit === toUnit) return amount;
+    return fromUnit === "kg" ? amount * 2.2046226218 : amount / 2.2046226218;
   };
   const hasLoggedReps = set => String(set?.reps ?? "").trim().length > 0;
   const parseTargetReps = value => {
@@ -1516,7 +1537,7 @@
     const exercises = buildExerciseLibrary();
     return {
       schemaVersion: SCHEMA_VERSION, createdAt: new Date().toISOString(), settings: defaultSettings(), exercises,
-      templates: builtInTemplates(exercises), workouts: [], draft: null, readinessLogs: [], goals: [], planOverrides: {}
+      templates: builtInTemplates(exercises), workouts: [], draft: null, readinessLogs: [], goals: [], planOverrides: {}, strengthMaxes: {}
     };
   }
 
@@ -1567,6 +1588,16 @@
     };
   }
 
+  function normalizeStrengthMaxes(value) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+    return Object.fromEntries(Object.entries(value).flatMap(([key, entry]) => {
+      const normalized = typeof entry === "number" ? { value: entry, unit: "lb" } : entry;
+      const maxValue = number(normalized?.value);
+      if (!key || maxValue <= 0) return [];
+      return [[key, { value: maxValue, unit: normalized.unit === "kg" ? "kg" : "lb", exerciseName: normalized.exerciseName || "", updatedAt: normalized.updatedAt || "" }]];
+    }));
+  }
+
   function normalizeState(raw = {}) {
     const base = initialState();
     const existingExercises = Array.isArray(raw.exercises) ? raw.exercises.map(item => ({ ...item })) : [];
@@ -1596,7 +1627,8 @@
       workouts: Array.isArray(raw.workouts) ? raw.workouts.map(normalizeWorkout) : [],
       draft: raw.draft ? normalizeWorkout(raw.draft) : null,
       readinessLogs: Array.isArray(raw.readinessLogs) ? raw.readinessLogs : [], goals: Array.isArray(raw.goals) ? raw.goals : [],
-      planOverrides: raw.planOverrides && typeof raw.planOverrides === "object" ? raw.planOverrides : {}
+      planOverrides: raw.planOverrides && typeof raw.planOverrides === "object" ? raw.planOverrides : {},
+      strengthMaxes: normalizeStrengthMaxes(raw.strengthMaxes)
     };
   }
 
@@ -1620,7 +1652,11 @@
   function loadState() {
     try {
       const raw = localStorage.getItem(APP_KEY);
-      if (raw) return normalizeState(JSON.parse(raw));
+      if (raw) {
+        const parsed = JSON.parse(raw), normalized = normalizeState(parsed);
+        if (number(parsed.schemaVersion) !== SCHEMA_VERSION) { migrationOccurred = true; localStorage.setItem(APP_KEY, JSON.stringify(normalized)); }
+        return normalized;
+      }
       const oldRaw = localStorage.getItem(OLD_APP_KEY);
       if (oldRaw) {
         migrationOccurred = true;
@@ -1637,6 +1673,7 @@
     view: "home", workout: null, workoutTick: null, templateDraft: null,
     exercisePickerMode: "workout", exercisePickerQuery: "", exercisePickerCategory: "All", planSearchQuery: "", planCategory: "All",
     recommendedTemplateId: null, lastCompletedSession: null,
+    loadCalculator: { exerciseId: "", max: "", reps: 5 },
     timer: { duration: state.settings.defaultRestSeconds, remaining: state.settings.defaultRestSeconds, running: false, endAt: 0, interval: null },
     prep: { kind: "warmup", programId: "", stepIndex: 0, duration: 0, remaining: 0, running: false, endAt: 0, interval: null, completed: false, sessionLinked: false, linkedSessionId: "" }
   };
@@ -2373,8 +2410,40 @@
     const score = number(latestReadiness()?.score || runtime.workout?.readinessScore || 70);
     if (score < 45) return -.06; if (score < 60) return -.035; if (score < 72) return -.015; if (score >= 90) return .0125; return 0;
   }
+  function strengthMaxKey(exercise) { return exercise?.exerciseId || exercise?.id || ""; }
+  function strengthMaxEntry(exercise) {
+    const key = strengthMaxKey(exercise);
+    if (key && state.strengthMaxes?.[key]) return state.strengthMaxes[key];
+    const normalizedName = String(exercise?.name || "").trim().toLowerCase();
+    if (!normalizedName) return null;
+    return Object.values(state.strengthMaxes || {}).find(entry => String(entry.exerciseName || "").trim().toLowerCase() === normalizedName) || null;
+  }
+  function strengthMaxValue(exercise) {
+    const entry = strengthMaxEntry(exercise);
+    return entry ? convertWeightUnit(entry.value, entry.unit || state.settings.unit, state.settings.unit) : 0;
+  }
+  function repMaxLoad(maxValue, reps, exercise) {
+    const percent = repMaxPercent(reps), raw = number(maxValue) * percent;
+    const step = exercise ? basePlateStep(exercise) : (state.settings.unit === "kg" ? 2.5 : 5);
+    return { percent, raw, chartWeight: Math.round(raw), plateWeight: roundWeight(raw, step), step };
+  }
+  function maxBasedSuggestion(exercise, target, setIndex = 0) {
+    const savedMax = strengthMaxValue(exercise);
+    if (!savedMax) return null;
+    const set = exercise.sets[Math.max(0, setIndex)] || {};
+    const result = repMaxLoad(savedMax, target, exercise);
+    let suggestion = result.raw * (1 + readinessLoadModifier());
+    if (set.type === "warmup") {
+      const warmupsBefore = exercise.sets.slice(0, setIndex + 1).filter(item => item.type === "warmup").length;
+      suggestion *= [0.5, 0.65, 0.8, 0.9][Math.min(3, Math.max(0, warmupsBefore - 1))];
+    }
+    return { savedMax, percent: result.percent, weight: roundWeight(suggestion, result.step) };
+  }
+
   function weightSuggestion(exercise, setIndex = 0) {
-    const set = exercise.sets[Math.max(0, setIndex)] || {}; const target = parseTargetReps(set.targetReps) || parseTargetReps(exercise.sets.find(item => item.targetReps)?.targetReps) || 5;
+    const set = exercise.sets[Math.max(0, setIndex)] || {};
+    const target = parseTargetReps(set.targetReps) || parseTargetReps(exercise.sets.find(item => item.targetReps)?.targetReps) || 5;
+    const maxAnchor = maxBasedSuggestion(exercise, target, setIndex);
     const previousCurrent = exercise.sets.slice(0, setIndex).reverse().find(item => item.done && number(item.weight) > 0);
     if (previousCurrent) {
       const suggested = adjustedFromDifficulty(previousCurrent.weight, previousCurrent.difficulty || "heavy", exercise, true);
@@ -2383,12 +2452,18 @@
     }
 
     const sessions = historicalExerciseSessions(exercise).slice(0, 6);
-    if (sessions.length < 2) return { weight: null, reason: `Learning your weights: ${sessions.length}/2 prior sessions logged`, confidence: "Learning", trend: "Need more data" };
+    if (sessions.length < 2) {
+      if (maxAnchor) return { weight: maxAnchor.weight, reason: `${Math.round(maxAnchor.percent * 100)}% of your saved ${Math.round(maxAnchor.savedMax)} ${unitLabel()} workout max for ${target} reps, adjusted for today’s readiness and plate loading.`, confidence: "Saved max", trend: "Rep-max chart" };
+      return { weight: null, reason: `Learning your weights: ${sessions.length}/2 prior sessions logged. Save a workout max in Progress to unlock an immediate rep-based suggestion.`, confidence: "Learning", trend: "Need more data" };
+    }
     const profiles = sessions.map(session => {
       const setUsed = bestSessionSet(session, target);
       return { date: session.workout.date, weight: number(setUsed.weight), reps: number(setUsed.reps), difficulty: setUsed.difficulty || "heavy", estimate: e1rm(setUsed.weight, setUsed.reps) };
     }).filter(profile => profile.estimate > 0);
-    if (profiles.length < 2) return { weight: null, reason: "Log two completed weighted sessions to unlock recommendations.", confidence: "Learning", trend: "Need more data" };
+    if (profiles.length < 2) {
+      if (maxAnchor) return { weight: maxAnchor.weight, reason: `${Math.round(maxAnchor.percent * 100)}% of your saved ${Math.round(maxAnchor.savedMax)} ${unitLabel()} workout max for ${target} reps.`, confidence: "Saved max", trend: "Rep-max chart" };
+      return { weight: null, reason: "Log two completed weighted sessions or save a workout max to unlock recommendations.", confidence: "Learning", trend: "Need more data" };
+    }
 
     const weights = profiles.map((_, index) => profiles.length - index);
     const estimatedMax = weightedAverage(profiles.map(profile => profile.estimate), weights);
@@ -2399,6 +2474,7 @@
     suggestion *= 1 + readinessLoadModifier();
     const recentAdjusted = adjustedFromDifficulty(recent.weight, recent.difficulty, exercise, false);
     suggestion = suggestion * .6 + recentAdjusted * .4;
+    if (maxAnchor) suggestion = suggestion * .72 + maxAnchor.weight * .28;
 
     if (isPowerExercise(exercise)) {
       const recentBest = Math.max(...profiles.slice(0, 3).map(profile => profile.weight));
@@ -2414,7 +2490,8 @@
     const trendPercent = olderTrend.length ? ((median(recentTrend) - median(olderTrend)) / median(olderTrend)) * 100 : 0;
     const trend = trendPercent > 2 ? `Trending up ${Math.round(trendPercent)}%` : trendPercent < -2 ? `Trending down ${Math.abs(Math.round(trendPercent))}%` : "Stable trend";
     const confidence = profiles.length >= 5 ? "High confidence" : profiles.length >= 3 ? "Medium confidence" : "Early estimate";
-    return { weight: suggestion, reason: `${confidence} from ${profiles.length} recent sessions, target ${target} reps, latest ${recent.weight}×${recent.reps} (${difficultyLabel(recent.difficulty) || "Heavy"}).`, confidence, trend };
+    const maxNote = maxAnchor ? ` Saved max anchor: ${Math.round(maxAnchor.savedMax)} ${unitLabel()} at ${Math.round(maxAnchor.percent * 100)}%.` : "";
+    return { weight: suggestion, reason: `${confidence} from ${profiles.length} recent sessions, target ${target} reps, latest ${recent.weight}×${recent.reps} (${difficultyLabel(recent.difficulty) || "Heavy"}).${maxNote}`, confidence, trend };
   }
 
   function renderPowerSessionGuide() {
@@ -2622,7 +2699,7 @@
 
   function openExerciseMenu(exerciseId) {
     const exercise = findActiveExercise(exerciseId), index = runtime.workout.exercises.findIndex(item => item.id === exerciseId); if (!exercise) return;
-    openModal("EXERCISE", exercise.name, `<div class="menu-list"><button class="button secondary" data-action="move-exercise-up" data-id="${exerciseId}" ${index === 0 ? "disabled" : ""}>↑ Move up</button><button class="button secondary" data-action="move-exercise-down" data-id="${exerciseId}" ${index === runtime.workout.exercises.length - 1 ? "disabled" : ""}>↓ Move down</button><button class="button secondary" data-action="duplicate-exercise" data-id="${exerciseId}">Duplicate exercise</button><button class="button secondary" data-action="set-rest-time" data-id="${exerciseId}">Rest: ${formatDuration(exercise.restSeconds)}</button><button class="button danger-ghost" data-action="remove-exercise" data-id="${exerciseId}">Remove exercise</button></div>`);
+    openModal("EXERCISE", exercise.name, `<div class="menu-list"><button class="button secondary" data-action="move-exercise-up" data-id="${exerciseId}" ${index === 0 ? "disabled" : ""}>↑ Move up</button><button class="button secondary" data-action="move-exercise-down" data-id="${exerciseId}" ${index === runtime.workout.exercises.length - 1 ? "disabled" : ""}>↓ Move down</button><button class="button secondary" data-action="duplicate-exercise" data-id="${exerciseId}">Duplicate exercise</button><button class="button secondary" data-action="set-rest-time" data-id="${exerciseId}">Rest: ${formatDuration(exercise.restSeconds)}</button><button class="button secondary" data-action="open-rep-max" data-id="${exerciseId}">Rep-max calculator / saved max</button><button class="button danger-ghost" data-action="remove-exercise" data-id="${exerciseId}">Remove exercise</button></div>`);
   }
   function moveExercise(id, direction) { const index = runtime.workout.exercises.findIndex(item => item.id === id), next = index + direction; if (index < 0 || next < 0 || next >= runtime.workout.exercises.length) return; [runtime.workout.exercises[index], runtime.workout.exercises[next]] = [runtime.workout.exercises[next], runtime.workout.exercises[index]]; autosaveSession(); closeModal(); renderActiveExercises(); }
   function removeExercise(id) { const exercise = findActiveExercise(id); openConfirmModal("Remove exercise?", `${exercise?.name || "This exercise"} and its sets will be removed.`, () => { runtime.workout.exercises = runtime.workout.exercises.filter(item => item.id !== id); autosaveSession(); closeModal(); renderActiveExercises(); }, "Remove"); }
@@ -2814,7 +2891,82 @@
 
   function progressExerciseIds(){const ids=[],seen=new Set();state.workouts.filter(w=>w.sessionType!=="throws").forEach(workout=>(workout.exercises||[]).forEach(exercise=>{const key=exercise.exerciseId||exercise.name;if(!seen.has(key)){seen.add(key);ids.push({id:key,name:exercise.name});}}));return ids.sort((a,b)=>a.name.localeCompare(b.name));}
   function exerciseSessions(key){return state.workouts.filter(w=>w.sessionType!=="throws").slice().reverse().flatMap(workout=>{const entries=(workout.exercises||[]).filter(exercise=>(exercise.exerciseId||exercise.name)===key);const sets=entries.flatMap(exercise=>exercise.sets).filter(set=>number(set.reps)>0);if(!sets.length)return[];return[{date:workout.date,maxWeight:Math.max(0,...sets.map(set=>number(set.weight))),e1rm:Math.max(0,...sets.map(set=>e1rm(set.weight,set.reps))),volume:sets.reduce((sum,set)=>sum+number(set.weight)*number(set.reps),0),sets:sets.length,topSet:sets.slice().sort((a,b)=>e1rm(b.weight,b.reps)-e1rm(a.weight,a.reps))[0]}];});}
-  function renderProgress(){const options=progressExerciseIds(),select=$("#progressExerciseSelect"),previous=select.value;select.innerHTML=options.length?options.map(item=>`<option value="${item.id}">${escapeHtml(item.name)}</option>`).join(""):`<option value="">No lift data yet</option>`;if(options.some(item=>item.id===previous))select.value=previous;renderProgressDetails();renderBodyWeightSummary();renderThrowProgress();}
+  function loadCalculatorExercises() {
+    const excluded = /throws|mobility|recovery|conditioning/i;
+    return state.exercises.filter(exercise => !excluded.test(`${exercise.category || ""}`)).sort((a, b) => a.name.localeCompare(b.name));
+  }
+  function loadCalculatorExercise() { return state.exercises.find(exercise => exercise.id === runtime.loadCalculator.exerciseId) || null; }
+  function bestLoggedEstimateForExercise(exercise) {
+    if (!exercise) return 0;
+    const sessions = exerciseSessions(exercise.id);
+    return sessions.length ? Math.max(...sessions.map(session => number(session.e1rm))) : 0;
+  }
+  function setLoadCalculatorExercise(exerciseId, preferSaved = true) {
+    const exercise = state.exercises.find(item => item.id === exerciseId) || loadCalculatorExercises()[0] || null;
+    runtime.loadCalculator.exerciseId = exercise?.id || "";
+    const saved = strengthMaxValue(exercise);
+    if (preferSaved || !runtime.loadCalculator.max) runtime.loadCalculator.max = saved ? String(Math.round(saved * 10) / 10) : "";
+  }
+  function renderLoadCalculator() {
+    const select = $("#loadCalcExerciseSelect"); if (!select) return;
+    const options = loadCalculatorExercises();
+    if (!runtime.loadCalculator.exerciseId || !options.some(item => item.id === runtime.loadCalculator.exerciseId)) {
+      const bench = options.find(item => item.name === "Bench Press");
+      setLoadCalculatorExercise(bench?.id || options[0]?.id || "", true);
+    }
+    select.innerHTML = options.map(exercise => `<option value="${exercise.id}">${escapeHtml(exercise.name)}</option>`).join("");
+    select.value = runtime.loadCalculator.exerciseId;
+    $("#loadCalcUnitLabel").textContent = unitLabel();
+    $("#loadCalcMaxInput").value = runtime.loadCalculator.max;
+    $("#loadCalcRepsSelect").value = String(runtime.loadCalculator.reps || 5);
+    updateLoadCalculator();
+  }
+  function updateLoadCalculator() {
+    const resultNode = $("#loadCalcResult"), grid = $("#repLoadGrid"); if (!resultNode || !grid) return;
+    const exercise = loadCalculatorExercise(), maxValue = number(runtime.loadCalculator.max), reps = number(runtime.loadCalculator.reps) || 5;
+    const saved = strengthMaxEntry(exercise);
+    $("#clearStrengthMaxButton").hidden = !saved;
+    if (!exercise || maxValue <= 0) {
+      resultNode.innerHTML = `<div class="load-calculator-empty">Enter a workout max to calculate the full rep chart.</div>`;
+      grid.innerHTML = REP_MAX_TABLE.map(item => `<button class="rep-load-button ${item.reps === reps ? "active" : ""}" data-action="select-rep-max-reps" data-reps="${item.reps}"><strong>—</strong><span>${item.reps} reps · ${Math.round(item.percent * 100)}%</span><small>Enter max</small></button>`).join("");
+      return;
+    }
+    const calculation = repMaxLoad(maxValue, reps, exercise);
+    const readiness = readinessLoadModifier();
+    const liveLoad = roundWeight(calculation.raw * (1 + readiness), calculation.step);
+    const readinessPoints = Math.round(Math.abs(readiness * 100));
+    const readinessText = readiness > 0 ? `+${readinessPoints}% readiness` : readiness < 0 ? `−${readinessPoints}% readiness` : "neutral readiness";
+    resultNode.innerHTML = `<div class="load-result-primary"><span>Suggested working weight</span><strong>${calculation.plateWeight} ${unitLabel()}</strong><small>${Math.round(calculation.percent * 100)}% of ${maxValue} ${unitLabel()} for ${reps} reps</small></div><div class="load-result-stat"><span>Chart number</span><strong>${calculation.chartWeight} ${unitLabel()}</strong><small>Exact whole-number result from the supplied chart</small></div><div class="load-result-stat"><span>Live workout start</span><strong>${liveLoad} ${unitLabel()}</strong><small>${readinessText}; used by active suggestions</small></div>`;
+    grid.innerHTML = REP_MAX_TABLE.map(item => { const load = repMaxLoad(maxValue, item.reps, exercise); return `<button class="rep-load-button ${item.reps === reps ? "active" : ""}" data-action="select-rep-max-reps" data-reps="${item.reps}"><strong>${load.plateWeight} ${unitLabel()}</strong><span>${item.reps} reps · ${Math.round(item.percent * 100)}%</span><small>Chart ${load.chartWeight}</small></button>`; }).join("");
+  }
+  function saveStrengthMax() {
+    const exercise = loadCalculatorExercise(), maxValue = number(runtime.loadCalculator.max);
+    if (!exercise) return toast("Choose an exercise.", "danger");
+    if (maxValue <= 0) return toast("Enter a workout max greater than zero.", "danger");
+    state.strengthMaxes[exercise.id] = { value: maxValue, unit: state.settings.unit, exerciseName: exercise.name, updatedAt: new Date().toISOString() };
+    saveState(true); updateLoadCalculator(); if (runtime.workout?.sessionType === "lift") renderActiveExercises();
+    toast(`${exercise.name} max saved at ${maxValue} ${unitLabel()}.`, "good");
+  }
+  function clearStrengthMax() {
+    const exercise = loadCalculatorExercise(); if (!exercise || !state.strengthMaxes[exercise.id]) return;
+    delete state.strengthMaxes[exercise.id]; saveState(true); updateLoadCalculator(); if (runtime.workout?.sessionType === "lift") renderActiveExercises();
+    toast(`${exercise.name} saved max cleared.`);
+  }
+  function useHistoryMax() {
+    const exercise = loadCalculatorExercise(), estimate = bestLoggedEstimateForExercise(exercise);
+    if (!estimate) return toast("No completed weighted sets are logged for this exercise yet.", "danger");
+    runtime.loadCalculator.max = String(Math.round(estimate)); $("#loadCalcMaxInput").value = runtime.loadCalculator.max; updateLoadCalculator();
+    toast(`Using the best logged estimated 1RM: ${Math.round(estimate)} ${unitLabel()}.`, "good");
+  }
+  function openRepMaxForActiveExercise(exerciseId) {
+    const active = findActiveExercise(exerciseId); if (!active) return;
+    closeModal();
+    setLoadCalculatorExercise(active.exerciseId, true);
+    switchView("progress");
+    setTimeout(() => $("#loadCalculatorCard")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+  }
+
+  function renderProgress(){renderLoadCalculator();const options=progressExerciseIds(),select=$("#progressExerciseSelect"),previous=select.value;select.innerHTML=options.length?options.map(item=>`<option value="${item.id}">${escapeHtml(item.name)}</option>`).join(""):`<option value="">No lift data yet</option>`;if(options.some(item=>item.id===previous))select.value=previous;renderProgressDetails();renderBodyWeightSummary();renderThrowProgress();}
   function renderProgressDetails(){const key=$("#progressExerciseSelect").value,sessions=exerciseSessions(key),cards=$("#progressMetricCards");if(!sessions.length){cards.innerHTML="";$("#progressSessionList").innerHTML=emptyBlock("No lift progress yet","Complete at least one weighted set.");renderProgressChart();return;}const bestWeight=Math.max(...sessions.map(s=>s.maxWeight)),bestE=Math.max(...sessions.map(s=>s.e1rm)),last=sessions.at(-1);cards.innerHTML=[[bestWeight,`Best ${unitLabel()}`],[Math.round(bestE),"Best estimated 1RM"],[last.sets,"Latest sets"]].map(([v,l])=>`<div class="metric-card"><strong>${v}</strong><span>${l}</span></div>`).join("");$("#progressSessionList").innerHTML=sessions.slice().reverse().slice(0,12).map(s=>`<div class="list-item"><div class="list-row"><strong>${formatDate(s.date)}</strong><span>${s.maxWeight} ${unitLabel()} · e1RM ${Math.round(s.e1rm)}</span></div></div>`).join("");renderProgressChart();}
   function canvasLine(canvas,points,label){if(!canvas)return;const rect=canvas.getBoundingClientRect(),ratio=devicePixelRatio||1,width=Math.max(300,rect.width||600),height=260;canvas.width=width*ratio;canvas.height=height*ratio;const ctx=canvas.getContext("2d");ctx.scale(ratio,ratio);ctx.clearRect(0,0,width,height);const style=getComputedStyle(document.documentElement),line=style.getPropertyValue("--line-strong"),accent=style.getPropertyValue("--accent"),text=style.getPropertyValue("--muted");ctx.strokeStyle=line;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(42,15);ctx.lineTo(42,height-35);ctx.lineTo(width-12,height-35);ctx.stroke();if(!points.length){ctx.fillStyle=text;ctx.font="14px system-ui";ctx.fillText("No data yet",55,60);return;}const vals=points.map(p=>p.value),min=Math.min(...vals),max=Math.max(...vals),range=Math.max(1,max-min);ctx.strokeStyle=accent;ctx.lineWidth=3;ctx.beginPath();points.forEach((p,i)=>{const x=42+(i/Math.max(1,points.length-1))*(width-65),y=15+(1-(p.value-min)/range)*(height-60);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});ctx.stroke();ctx.fillStyle=text;ctx.font="12px system-ui";ctx.fillText(label,45,13);ctx.fillText(String(Math.round(max)),5,22);ctx.fillText(String(Math.round(min)),5,height-38);}
   function renderProgressChart(){const key=$("#progressExerciseSelect").value,sessions=exerciseSessions(key),metric=$("#chartMetricSelect").value||"e1rm",label=metric==="e1rm"?"Estimated 1RM":metric==="maxWeight"?"Top weight":"Session volume";$("#chartTitle").textContent=label;$("#chartSubtitle").textContent=sessions.length?`${sessions.length} logged session${sessions.length===1?"":"s"}`:"";canvasLine($("#progressChart"),sessions.map(s=>({value:s[metric]})),label);}
@@ -2851,8 +3003,8 @@
   function toggleGoal(id){const goal=state.goals.find(g=>g.id===id);if(goal){goal.done=!goal.done;saveState(true);renderGoals();}}
   function renderGoals(){const box=$("#goalList");if(!state.goals.length){box.innerHTML=emptyBlock("No goals yet","Add a lift, throws, consistency, or school-life goal.");return;}box.innerHTML=state.goals.map(goal=>{const current=number(goal.current),target=number(goal.target),percent=target?clamp(current/target*100,0,100):goal.done?100:0;return `<div class="goal-card ${goal.done?"complete":""}"><div class="list-row"><div class="grow"><span class="pill">${escapeHtml(goal.category)}</span><h3>${escapeHtml(goal.title)}</h3><p class="muted small">${target?`${current||0} / ${target} ${escapeHtml(goal.unit||"")}`:"Manual goal"}${goal.deadline?` · due ${formatDate(goal.deadline)}`:""}</p></div><button class="icon-button" data-action="edit-goal" data-id="${goal.id}">✎</button></div><div class="goal-progress"><span style="width:${percent}%"></span></div><button class="text-button" data-action="toggle-goal" data-id="${goal.id}">${goal.done?"Mark active":"Mark complete"}</button></div>`;}).join("");}
 
-  function exportBackup(){const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});downloadBlob(blob,`liftlog-v10-backup-${localDate()}.json`);}
-  function exportCSV(){const rows=[["Session Type","Session","Date","Exercise / Block","Set / Attempt","Weight","Reps","Difficulty / Quality","Mark","Result","Completed","Notes"]];state.workouts.forEach(session=>{if(session.sessionType==="throws"){session.blocks.forEach(block=>block.attempts.forEach((a,index)=>rows.push(["Throws",session.name,session.date,block.name,index+1,"","",a.quality,a.mark,a.result,a.done,session.notes||""])))}else{session.exercises.forEach(exercise=>exercise.sets.forEach((set,index)=>rows.push(["Lift",session.name,session.date,exercise.name,index+1,set.weight,set.reps,set.difficulty,"","",set.done,session.notes||""])))}});const csv=rows.map(row=>row.map(value=>`"${String(value??"").replaceAll('"','""')}"`).join(",")).join("\n");downloadBlob(new Blob([csv],{type:"text/csv"}),`liftlog-v10-${localDate()}.csv`);}
+  function exportBackup(){const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});downloadBlob(blob,`liftlog-v11-backup-${localDate()}.json`);}
+  function exportCSV(){const rows=[["Session Type","Session","Date","Exercise / Block","Set / Attempt","Weight","Reps","Difficulty / Quality","Mark","Result","Completed","Notes"]];state.workouts.forEach(session=>{if(session.sessionType==="throws"){session.blocks.forEach(block=>block.attempts.forEach((a,index)=>rows.push(["Throws",session.name,session.date,block.name,index+1,"","",a.quality,a.mark,a.result,a.done,session.notes||""])))}else{session.exercises.forEach(exercise=>exercise.sets.forEach((set,index)=>rows.push(["Lift",session.name,session.date,exercise.name,index+1,set.weight,set.reps,set.difficulty,"","",set.done,session.notes||""])))}});const csv=rows.map(row=>row.map(value=>`"${String(value??"").replaceAll('"','""')}"`).join(",")).join("\n");downloadBlob(new Blob([csv],{type:"text/csv"}),`liftlog-v11-${localDate()}.csv`);}
   function downloadBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),500);}
   function importBackup(file){const reader=new FileReader();reader.onload=()=>{try{state=normalizeState(JSON.parse(reader.result));saveState(true);closeModal();applyTheme();renderHome();toast("Backup imported.","good");}catch{toast("That backup file is not valid.","danger");}};reader.readAsText(file);}
 
@@ -3182,7 +3334,7 @@
   }
 
   function openSettings(){openModal("SETTINGS",`LiftLog V${APP_VERSION}`,`<div class="field-grid two"><label>Weight unit<select id="settingsUnit"><option value="lb" ${state.settings.unit==="lb"?"selected":""}>Pounds</option><option value="kg" ${state.settings.unit==="kg"?"selected":""}>Kilograms</option></select></label><label>Theme<select id="settingsTheme"><option value="system" ${state.settings.theme==="system"?"selected":""}>System</option><option value="dark" ${state.settings.theme==="dark"?"selected":""}>LiftLog Dark</option><option value="light" ${state.settings.theme==="light"?"selected":""}>LiftLog Light</option><option value="bears" ${state.settings.theme==="bears"?"selected":""}>Bears — Navy & Orange</option><option value="valpo" ${state.settings.theme==="valpo"?"selected":""}>Valparaiso — Brown & Gold</option></select></label></div><label>Default rest seconds<input id="settingsRest" type="number" min="0" max="900" value="${state.settings.defaultRestSeconds}"></label><label class="check-line"><input id="settingsAutoRest" type="checkbox" ${state.settings.autoStartRest?"checked":""}> Auto-start rest timer when a set is checked</label><label class="check-line"><input id="settingsAutoWarmup" type="checkbox" ${state.settings.autoShowWarmup!==false?"checked":""}> Automatically open the recommended warm-up before a new lift or practice</label><label class="check-line"><input id="settingsDifficulty" type="checkbox" ${state.settings.difficultyTracking?"checked":""}> Track Easy / Medium / Heavy / Struggle / Fail</label><label class="check-line"><input id="settingsAutoWeight" type="checkbox" ${state.settings.autoWeightSuggestions?"checked":""}> Auto-fill suggested weight for the next set</label><div class="warning-box"><strong>Warm-up timing</strong><p>The workout or practice clock begins only after you finish or skip the warm-up and tap Start.</p></div><div class="warning-box"><strong>Difficulty guide</strong><p><b>Easy:</b> several clean reps left. <b>Medium:</b> solid work. <b>Heavy:</b> hard but controlled. <b>Struggle:</b> form or speed nearly broke down. <b>Fail:</b> a rep was missed.</p></div><div class="menu-list"><button class="button primary" data-action="export-json">Export full backup</button><label class="button secondary file-button">Import backup<input id="importBackupInput" type="file" accept=".json,application/json"></label><button class="button secondary" data-action="export-csv">Export CSV</button><button class="button danger-ghost" data-action="reset-data">Erase all data</button></div><div class="modal-actions"><button class="button primary" data-action="save-settings">Save settings</button><button class="button secondary" data-action="close-modal">Close</button></div>`);$("#importBackupInput")?.addEventListener("change",e=>{if(e.target.files[0])importBackup(e.target.files[0]);});}
-  function saveSettings(){state.settings.unit=$("#settingsUnit").value;state.settings.theme=$("#settingsTheme").value;state.settings.defaultRestSeconds=clamp(number($("#settingsRest").value),0,900);state.settings.autoStartRest=$("#settingsAutoRest").checked;state.settings.autoShowWarmup=$("#settingsAutoWarmup").checked;state.settings.difficultyTracking=$("#settingsDifficulty").checked;state.settings.autoWeightSuggestions=$("#settingsAutoWeight").checked;saveState(true);applyTheme();closeModal();renderTrain();renderHome();}
+  function saveSettings(){const previousUnit=state.settings.unit,newUnit=$("#settingsUnit").value;if(previousUnit!==newUnit&&number(runtime.loadCalculator.max)>0)runtime.loadCalculator.max=String(Math.round(convertWeightUnit(runtime.loadCalculator.max,previousUnit,newUnit)*10)/10);state.settings.unit=newUnit;state.settings.theme=$("#settingsTheme").value;state.settings.defaultRestSeconds=clamp(number($("#settingsRest").value),0,900);state.settings.autoStartRest=$("#settingsAutoRest").checked;state.settings.autoShowWarmup=$("#settingsAutoWarmup").checked;state.settings.difficultyTracking=$("#settingsDifficulty").checked;state.settings.autoWeightSuggestions=$("#settingsAutoWeight").checked;saveState(true);applyTheme();closeModal();renderTrain();renderHome();if(runtime.view==="progress")renderProgress();}
   function resetData(){openConfirmModal("Erase all LiftLog data?","This deletes workouts, practices, readiness logs, goals, custom plans, and settings from this device.",()=>{localStorage.removeItem(APP_KEY);state=initialState();runtime.workout=null;runtime.lastCompletedSession=null;resetPrepState();saveState(true);closeModal();closePrepDrawer();applyTheme();switchView("home");},"Erase everything");}
 
   function startRestTimer(seconds){const duration=clamp(number(seconds)||state.settings.defaultRestSeconds,0,3600);runtime.timer.duration=duration;runtime.timer.remaining=duration;runtime.timer.running=true;runtime.timer.endAt=Date.now()+duration*1000;runTimerInterval();closePrepDrawer();$("#timerDrawer").hidden=false;updateTimerUI();}
@@ -3201,11 +3353,11 @@
     "prep-start-session":()=>beginTrainingSession(false),"prep-skip-session":()=>beginTrainingSession(true),"prep-done":()=>{closePrepDrawer();resetPrepState();},
     "open-exercise-picker":()=>openExercisePicker("workout"),"finish-workout":finishWorkout,"finish-practice":finishPractice,"save-draft":saveDraftAction,"discard-workout":discardWorkout,"close-modal":closeModal,"confirm-modal":()=>{const cb=window.__liftlogConfirm;window.__liftlogConfirm=null;cb?.();},
     "add-set":()=>addSet(button.dataset.exerciseId),"remove-last-set":()=>removeLastSet(button.dataset.exerciseId),"toggle-set":()=>toggleSet(button.dataset.exerciseId,button.dataset.setId),"apply-suggested-weight":()=>applySuggestedWeight(button.dataset.exerciseId,button.dataset.weight),"cycle-substitute":()=>cycleExerciseSubstitute(button.dataset.exerciseId),
-    "exercise-menu":()=>openExerciseMenu(button.dataset.exerciseId),"move-exercise-up":()=>moveExercise(id,-1),"move-exercise-down":()=>moveExercise(id,1),"duplicate-exercise":()=>{const source=findActiveExercise(id);if(!source)return;const copy=clone(source);copy.id=uid();copy.sets=copy.sets.map(set=>({...set,id:uid(),done:false}));runtime.workout.exercises.splice(runtime.workout.exercises.findIndex(item=>item.id===id)+1,0,copy);autosaveSession();closeModal();renderActiveExercises();},"remove-exercise":()=>removeExercise(id),"set-rest-time":()=>setExerciseRest(id),"save-exercise-rest":()=>{const ex=findActiveExercise(id);if(!ex)return;ex.restSeconds=clamp(number($("#exerciseRestInput").value),0,900);autosaveSession();closeModal();renderActiveExercises();},
+    "exercise-menu":()=>openExerciseMenu(button.dataset.exerciseId),"open-rep-max":()=>openRepMaxForActiveExercise(id),"move-exercise-up":()=>moveExercise(id,-1),"move-exercise-down":()=>moveExercise(id,1),"duplicate-exercise":()=>{const source=findActiveExercise(id);if(!source)return;const copy=clone(source);copy.id=uid();copy.sets=copy.sets.map(set=>({...set,id:uid(),done:false}));runtime.workout.exercises.splice(runtime.workout.exercises.findIndex(item=>item.id===id)+1,0,copy);autosaveSession();closeModal();renderActiveExercises();},"remove-exercise":()=>removeExercise(id),"set-rest-time":()=>setExerciseRest(id),"save-exercise-rest":()=>{const ex=findActiveExercise(id);if(!ex)return;ex.restSeconds=clamp(number($("#exerciseRestInput").value),0,900);autosaveSession();closeModal();renderActiveExercises();},
     "add-attempt":()=>addAttempt(button.dataset.blockId),"remove-attempt":()=>removeAttempt(button.dataset.blockId),"toggle-attempt":()=>toggleAttempt(button.dataset.blockId,button.dataset.attemptId),"add-throw-block":addThrowBlock,"save-throw-block":saveThrowBlock,"remove-throw-block":()=>removeThrowBlock(button.dataset.blockId),
     "new-template":chooseTemplateType,"new-lift-template":()=>{runtime.templateDraft={id:uid(),sessionType:"lift",name:"",category:"Custom",description:"",duration:60,exercises:[]};renderLiftTemplateEditor();},"new-throw-template":()=>{runtime.templateDraft={id:uid(),sessionType:"throws",name:"",category:"Throws",description:"",duration:60,implement:"Discus",venue:"outdoor",blocks:[throwBlock("Power throws","Discus",4,8,"")]};renderThrowTemplateEditor();},"edit-template":()=>openTemplateEditor(id),"start-template":()=>startTemplate(id),"duplicate-template":()=>duplicateTemplate(id),"delete-template":()=>deleteTemplate(id),"template-add-exercise":()=>openExercisePicker("template"),"template-add-block":()=>{runtime.templateDraft.blocks.push(throwBlock("New block",runtime.templateDraft.implement||"Mixed",4,8,""));renderThrowTemplateEditor();},"template-remove-block":()=>{runtime.templateDraft.blocks=runtime.templateDraft.blocks.filter(b=>b.id!==id);renderThrowTemplateEditor();},"save-template":saveTemplate,"template-move-up":()=>moveTemplateExercise(id,-1),"template-move-down":()=>moveTemplateExercise(id,1),"template-remove-exercise":()=>{runtime.templateDraft.exercises=runtime.templateDraft.exercises.filter(item=>item.id!==id);renderLiftTemplateEditor();},
     "picker-category":()=>{runtime.exercisePickerCategory=button.dataset.category;updateExercisePickerResults();},"pick-exercise":()=>chooseExercise(id),"new-custom-exercise":openCustomExerciseForm,"save-custom-exercise":saveCustomExercise,
-    "view-workout":()=>viewWorkout(id),"repeat-workout":()=>repeatWorkout(id),"delete-workout":()=>deleteWorkout(id),"new-goal":()=>openGoalEditor(),"edit-goal":()=>openGoalEditor(id),"save-goal":()=>saveGoal(id),"delete-goal":()=>deleteGoal(id),"toggle-goal":()=>toggleGoal(id),
+    "view-workout":()=>viewWorkout(id),"repeat-workout":()=>repeatWorkout(id),"delete-workout":()=>deleteWorkout(id),"select-rep-max-reps":()=>{runtime.loadCalculator.reps=number(button.dataset.reps)||5;$("#loadCalcRepsSelect").value=String(runtime.loadCalculator.reps);updateLoadCalculator();},"save-strength-max":saveStrengthMax,"clear-strength-max":clearStrengthMax,"use-history-max":useHistoryMax,"new-goal":()=>openGoalEditor(),"edit-goal":()=>openGoalEditor(id),"save-goal":()=>saveGoal(id),"delete-goal":()=>deleteGoal(id),"toggle-goal":()=>toggleGoal(id),
     "export-json":exportBackup,"export-csv":exportCSV,"save-settings":saveSettings,"reset-data":resetData
   };actions[action]?.();}
 
@@ -3223,7 +3375,7 @@
     const syncTemplateField=event=>{const t=event.target;if(t.dataset.templateField&&runtime.templateDraft){const item=runtime.templateDraft.exercises.find(e=>e.id===t.dataset.templateId);if(item)item[t.dataset.templateField]=t.dataset.templateField==="substitutes"?parseSubstituteNames(t.value):t.value;}if(t.dataset.blockTemplateField&&runtime.templateDraft){const block=runtime.templateDraft.blocks.find(b=>b.id===t.dataset.blockTemplateId);if(block)block[t.dataset.blockTemplateField]=t.value;}if(t.id==="templateNameInput"&&runtime.templateDraft)runtime.templateDraft.name=t.value;if(t.id==="templateDescriptionInput"&&runtime.templateDraft)runtime.templateDraft.description=t.value;};
     $("#modalContent").addEventListener("input",syncTemplateField);$("#modalContent").addEventListener("change",syncTemplateField);
     $("#planSearchInput").addEventListener("input",event=>{runtime.planSearchQuery=event.target.value;renderTemplates();});$("#planCategoryFilter").addEventListener("change",event=>{runtime.planCategory=event.target.value;renderTemplates();});$("#clearPlanSearchButton").addEventListener("click",()=>{runtime.planSearchQuery="";runtime.planCategory="All";$("#planSearchInput").value="";renderTemplates();$("#planSearchInput").focus({preventScroll:true});});
-    $("#historySearchInput").addEventListener("input",renderHistory);$("#historyMonthFilter").addEventListener("change",renderHistory);$("#progressExerciseSelect").addEventListener("change",renderProgressDetails);$("#chartMetricSelect").addEventListener("change",renderProgressChart);$("#trainingModeSelect").addEventListener("change",setTrainingMode);$("#venueModeSelect").addEventListener("change",setTrainingMode);$("#customScheduleToggle").addEventListener("change",toggleCustomSchedule);
+    $("#historySearchInput").addEventListener("input",renderHistory);$("#historyMonthFilter").addEventListener("change",renderHistory);$("#loadCalcExerciseSelect").addEventListener("change",event=>{setLoadCalculatorExercise(event.target.value,true);$("#loadCalcMaxInput").value=runtime.loadCalculator.max;updateLoadCalculator();});$("#loadCalcMaxInput").addEventListener("input",event=>{runtime.loadCalculator.max=event.target.value;updateLoadCalculator();});$("#loadCalcRepsSelect").addEventListener("change",event=>{runtime.loadCalculator.reps=number(event.target.value)||5;updateLoadCalculator();});$("#progressExerciseSelect").addEventListener("change",renderProgressDetails);$("#chartMetricSelect").addEventListener("change",renderProgressChart);$("#trainingModeSelect").addEventListener("change",setTrainingMode);$("#venueModeSelect").addEventListener("change",setTrainingMode);$("#customScheduleToggle").addEventListener("change",toggleCustomSchedule);
     window.addEventListener("resize",()=>{if(runtime.view==="progress"){clearTimeout(window.__liftlogResize);window.__liftlogResize=setTimeout(()=>{renderProgressChart();renderBodyWeightChart();},120);}});matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",()=>{if(state.settings.theme==="system")applyTheme();});window.addEventListener("beforeunload",()=>{if(runtime.workout){state.draft=runtime.workout;saveState(true);}});
   }
   function registerServiceWorker(){if("serviceWorker"in navigator&&location.protocol.startsWith("http"))window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(error=>console.warn(error)));}

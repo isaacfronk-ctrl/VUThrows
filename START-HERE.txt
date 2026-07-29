@@ -1,37 +1,10 @@
-LIFTLOG V10 — START HERE
+LIFTLOG V11 — START HERE
 
-V10 keeps the complete V9 app and adds guided warm-ups, cooldowns, delayed session timing, and Power Clean throughout the interchangeable Power movement cycles.
+1. Upload every file in this LiftLog_V11 folder to the same GitHub Pages repository/folder used for V10.
+2. Keep the file names and folder structure unchanged.
+3. Open the deployed page in Safari and refresh it. If the Home Screen copy still shows V10, remove the old Home Screen icon once and add the site again so iOS refreshes the offline app shell.
+4. Open Progress. The V11 Rep-Max Algorithm card appears at the top.
+5. Choose an exercise, enter its workout max, choose target reps, and tap Save max for exercise.
+6. In a live workout, LiftLog will use that saved max as an immediate rep-based recommendation and combine it with workout history as more data is logged.
 
-UPDATE YOUR GITHUB PAGES APP
-1. Open your current LiftLog app and export a full backup from Settings.
-2. Download and unzip LiftLog V10 on your laptop.
-3. Open your GitHub liftlog repository.
-4. Choose Add file > Upload files.
-5. Upload every file from inside the unzipped V10 folder.
-6. Commit directly to main.
-7. Wait for the Pages deployment to finish.
-8. Refresh the published site in Safari. If the old version remains cached, close the Home Screen app, refresh the site in Safari, and reopen it.
-
-GUIDED WARM-UP
-- Start any lift or throws practice.
-- LiftLog automatically chooses an Upper, Lower, Plyometric, or Dynamic Throwing warm-up.
-- The warm-up opens before the session clock begins.
-- Use Start/Pause, Previous, Next, Restart Step, or +15 seconds.
-- The program advances automatically when each timer ends.
-- After the final step, tap Start Lift or Start Practice.
-- You can intentionally skip the warm-up from the pre-session card.
-- Turn automatic opening on or off in Settings.
-
-COOLDOWN
-- Tap Cooldown near the Finish buttons during a session, or choose Guided Cooldown after saving.
-- Available programs include upper-body, lower-body, full-body, thrower shoulder/T-spine, hip/ankle, and static stretching.
-- The ⚡ button beside the rest timer opens the full Warm-Up & Cooldown library at any time.
-
-POWER MOVEMENT CYCLING
-- Tap the lettered Power chip in a contrast workout to cycle A, B, C, D, and later options.
-- Power Clean is now included in every built-in Power movement cycle.
-- Strength substitutions continue to cycle independently.
-- Switching after logging set information asks for confirmation before clearing only that movement’s set entries.
-
-DATA
-V10 uses the same local browser database and migrates V2–V9 data automatically. Keep regular backups because deleting Safari website data can remove locally stored workouts.
+Your existing browser data is stored under the same LiftLog key and migrates automatically. Export a backup from Settings before replacing a live deployment whenever possible.

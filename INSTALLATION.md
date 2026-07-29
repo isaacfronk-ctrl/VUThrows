@@ -1,27 +1,13 @@
-# LiftLog V10 installation
+# LiftLog V11 Installation
 
-## Update GitHub Pages
+LiftLog V11 is a static offline-first web app. Upload the complete contents of the `LiftLog_V11` folder to the same GitHub Pages location used for V10.
 
-1. In the current LiftLog app, open **Settings** and export a full backup.
-2. Unzip `LiftLog_V10.zip`.
-3. Open the GitHub repository that publishes LiftLog.
-4. Upload every file located inside the unzipped folder.
-5. Commit the files to the publishing branch, normally `main`.
-6. Wait for GitHub Pages to finish deploying.
-7. Refresh the published site.
+## Update steps
 
-Because LiftLog is an offline-capable web app, a previous service worker may briefly display V9. On iPhone, close the Home Screen app, open the site in Safari, refresh it, and then reopen the installed app.
+1. Export a full backup from LiftLog Settings.
+2. Replace the deployed V10 files with the V11 files.
+3. Keep `index.html`, `app.js`, `styles.css`, `manifest.json`, `sw.js`, `.nojekyll`, and all icon files together.
+4. Refresh the deployed page in Safari. The new service worker uses cache `liftlog-v11.0.0`.
+5. Open **Progress** and verify that **V11 Rep-Max Algorithm** appears above Strength Progress.
 
-## Data compatibility
-
-V10 keeps the same browser storage key and automatically migrates existing V2–V9 data. The update does not intentionally delete workouts, practices, plans, goals, readiness logs, settings, or drafts.
-
-## First check after updating
-
-Start a planned session and verify that:
-
-- the ⚡ Warm-Up / Cooldown button appears beside the rest timer;
-- a recommended warm-up opens before the session clock starts;
-- the warm-up can advance, pause, skip, and complete;
-- Power Clean appears while cycling the lettered Power movement;
-- the Cooldown button opens guided mobility programs.
+Existing data remains in the same browser storage key and is normalized to schema version 11. Saved exercise maxes are included in JSON backups.

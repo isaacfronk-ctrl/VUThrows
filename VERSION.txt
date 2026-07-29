@@ -1,13 +1,15 @@
-LiftLog V10.0.0 — Guided Warm-Ups, Cooldowns & Power Clean Cycling
+LiftLog V11.0.0 — Rep-Max Load Algorithm
 
-New in V10
-- Keeps every V9 exercise, plan, coach, schedule, theme, tracking, and substitute-cycling feature
-- Adds Power Clean to every built-in interchangeable Power movement sequence
-- Adds a Warm-Up / Cooldown control beside the rest timer in the app header
-- Automatically recommends and opens a guided warm-up before a new lift or throws practice
-- The lift or practice clock waits until the warm-up is completed or intentionally skipped
-- Includes Upper Weight-Room, Lower Weight-Room, Plyometric Primer, and Dynamic Throwing warm-ups
-- Includes Upper Mobility, Lower Mobility, Full-Body Recovery, Thrower Shoulder + T-Spine, Hip + Ankle, and Guided Static Stretch cooldowns
-- Guided programs include an exercise timer, automatic advancement, pause, previous, next, restart, progress, and upcoming-step controls
-- Adds Cooldown buttons to active lifting and throwing sessions and offers a recommended cooldown after saving
-- Existing V2–V9 browser data migrates automatically
+New in V11
+- Keeps every V10 exercise, plan, warm-up, cooldown, coach, schedule, theme, tracking, export, and Power Clean substitution feature
+- Converts the supplied workout-max chart into an interactive load calculator
+- Uses the chart percentages exactly: 12 reps 65%, 10 reps 70%, 8 reps 75%, 6 reps 78%, 5 reps 80%, 4 reps 83%, 3 reps 85%, and 2 reps 90%
+- Shows both the whole-number chart result and a plate-rounded working weight
+- Builds the complete 2–12 rep chart instantly from any saved max
+- Saves a separate workout max for each exercise
+- Can pull the best logged estimated 1RM into the calculator
+- Saved maxes immediately unlock rep-based suggestions when workout history is limited
+- Existing history-based suggestions remain and blend with a saved max anchor when enough training data exists
+- Exercise menus now link directly to the calculator for that movement
+- Saved max values convert automatically when the displayed unit differs
+- Existing V2–V10 browser data migrates automatically

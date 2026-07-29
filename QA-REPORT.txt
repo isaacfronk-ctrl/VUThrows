@@ -1,33 +1,50 @@
-LiftLog V10 QA Report
+LiftLog V11 QA Report
 
 Validation completed
 - JavaScript syntax check passed with Node.js
 - Manifest JSON parsed successfully
-- HTML duplicate-ID check passed
-- CSS opening and closing brace counts matched (454 / 454)
-- V10 version, schema, title, and service-worker cache identifiers matched
-- Warm-Up / Cooldown header control and rest-timer control are both present
-- Complete V9 app shell, exercise library, plans, coach, schedule, history, settings, themes, exports, and substitute cycling were retained
+- HTML duplicate-ID check passed (121 unique IDs)
+- CSS opening and closing brace counts matched (478 / 478)
+- V11 title, app version, schema version, export names, manifest name, and service-worker cache identifiers matched
+- Existing V10 app shell, exercises, plans, adaptive coach, schedule, history, progress charts, goals, themes, exports, warm-ups, cooldowns, rest timer, and substitution cycling were retained
 - 301 exercise records loaded
 - 48 built-in plans loaded
-- Every built-in exercise reference and generated substitute resolved in the logic test
-- Power Clean is present in the exercise library and all 6 built-in paired Power movement cycles
-- Upper Weight-Room and Lower Weight-Room warm-ups were built from the two supplied warm-up sheets
-- 4 guided warm-up programs loaded with valid timed steps
-- 6 guided cooldown, mobility, and stretching programs loaded with valid timed steps
-- Upper, lower, plyometric, and throwing-practice recommendation logic passed
-- New sessions keep the lift/practice clock at 0 until warm-up completion or an intentional skip
-- Existing V2-V9 sessions migrate while preserving their original timing
-- Completing sets, throws, or a session is prevented until the training clock starts
-- Warm-up completion and cooldown completion are saved with the session
+- 6 paired Power movement cycles remained present
+- Power Clean remained available in all 6 paired Power movement cycles
+- 4 guided warm-up programs loaded
+- 6 guided cooldown programs loaded
+
+V11 rep-max algorithm checks
+- Supplied chart percentages were implemented exactly: 12 reps 65%, 10 reps 70%, 8 reps 75%, 6 reps 78%, 5 reps 80%, 4 reps 83%, 3 reps 85%, and 2 reps 90%
+- A 100 lb max produced the expected 65 / 70 / 75 / 78 / 80 / 83 / 85 / 90 chart values
+- A 315 lb Bench Press max at 5 reps produced a 252 lb whole-number chart result and a 252.5 lb plate-rounded result
+- Full 2–12 rep load cards updated when a rep target was selected
+- Exercise-specific max saving and clearing worked
+- Saved maxes were included in local browser data and JSON backups
+- Saved maxes unlocked immediate live workout suggestions when fewer than two historical sessions existed
+- Existing history-based recommendations remained active and blend with the saved max anchor once enough data exists
+- Exercise-menu navigation to the selected movement’s calculator passed
+- Best logged estimated 1RM import logic passed
+- Saved lb maxes converted correctly for kg display without changing the stored source value
+
+Migration checks
+- A simulated V10 state migrated to schema 11 automatically
+- Existing workout name, sets, weights, settings, and timing data were preserved
+- The new strengthMaxes store was added without deleting older fields
+
+Browser interaction checks
+- Calculator rendering and mobile layout loaded without JavaScript page errors in automated Chromium
+- Saving a 315 lb Bench Press max produced a 247.5 lb readiness-adjusted live 5-rep suggestion in a built-in workout
+- Warm-up and cooldown libraries remained interactive
 
 Validated counts
-- App version: 10.0.0
-- Built-in plans: 48
+- App version: 11.0.0
+- Schema version: 11
 - Exercises: 301
+- Built-in plans: 48
 - Paired Power sequences: 6
 - Warm-up programs: 4
 - Cooldown programs: 6
 
 Device check still needed
-- Final touch behavior, vibration feedback, Home Screen installation, and service-worker refresh should be confirmed on the user's iPhone after the GitHub Pages deployment. Automated Chromium interaction could not be completed in this container, so no browser-device claim is being made.
+- Final iPhone touch behavior, vibration feedback, Home Screen icon refresh, and service-worker replacement should be confirmed after deployment to GitHub Pages.
