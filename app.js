@@ -5,7 +5,7 @@
   const D = window.LL_DATA;
   const KEY = "liftlog_v12";
   const OLD_KEYS = ["liftlog_v2_data", "liftlog_data_v1"];
-  const VERSION = "12.1.0";
+  const VERSION = "12.2.0";
 
   /* ---------- small utilities ---------- */
   const $ = (s, r = document) => r.querySelector(s);
@@ -331,12 +331,37 @@
     return [...new Set(list)].filter(n => keyOf(n) !== keyOf(it.name)).slice(0, 8);
   }
 
+  /* ---------- icons ---------- */
+  const SV = (d, extra = "") => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
+  const ICONS = {
+    lift: SV('<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>'),
+    throws: SV('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>'),
+    power: SV('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'),
+    plyo: SV('<path d="M4 20h16M7 16l3-8 4 5 3-7"/>'),
+    recovery: SV('<path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-7 10-7 10z"/>'),
+    core: SV('<rect x="7" y="3" width="10" height="18" rx="4"/><path d="M7 9h10M7 15h10M12 3v18"/>'),
+    cardio: SV('<path d="M3 12h4l3-7 4 14 3-7h4"/>'),
+    play: SV('<path d="M7 4l13 8-13 8z" fill="currentColor"/>')
+  };
+  function catStyle(w) {
+    const c = keyOf(w.category || ""), t = w.type;
+    if (t === "throws" || c === "throws") return { icon: ICONS.throws, hue: "violet" };
+    if (/power|olympic/.test(c)) return { icon: ICONS.power, hue: "orange" };
+    if (/plyo/.test(c)) return { icon: ICONS.plyo, hue: "teal" };
+    if (/hypertrophy|bodybuild/.test(c)) return { icon: ICONS.lift, hue: "pink" };
+    if (/recovery|mobility/.test(c)) return { icon: ICONS.recovery, hue: "green" };
+    if (/core/.test(c)) return { icon: ICONS.core, hue: "amber" };
+    if (/condition/.test(c)) return { icon: ICONS.cardio, hue: "green" };
+    return { icon: ICONS.lift, hue: "blue" };
+  }
+  const tile = w => { const st = catStyle(w); return `<span class="tile h-${st.hue}">${st.icon}</span>`; };
+
   /* ---------- rendering helpers ---------- */
   function setTop(eyebrow, title) { $("#topEyebrow").textContent = eyebrow; $("#topTitle").textContent = title; }
   function toast(msg, ms = 2600) { const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(t._t); t._t = setTimeout(() => t.hidden = true, ms); }
   function openSheet(html) { $("#sheetContent").innerHTML = html; $("#sheetBackdrop").hidden = false; document.body.classList.add("locked"); }
   function closeSheet() { $("#sheetBackdrop").hidden = true; document.body.classList.remove("locked"); R.picker = null; if (R.guide) stopGuide(); }
-  const empty = (title, text) => `<div class="empty"><h3>${esc(title)}</h3><p>${esc(text)}</p></div>`;
+  const empty = (title, text) => `<div class="empty"><div class="empty-ic">${ICONS.lift}</div><h3>${esc(title)}</h3><p>${esc(text)}</p></div>`;
   function buzz(p = 30) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) { } }
 
   function render() {
@@ -369,13 +394,13 @@
     }
     // Readiness
     if (!rd) html += `<button class="card checkin" data-act="readiness"><div><div class="eyebrow">DAILY CHECK-IN</div><h3>How are you feeling?</h3><p class="muted">20 seconds. Today's weights adjust to it.</p></div><span class="chev">›</span></button>`;
-    else html += `<button class="card readiness ${rd.band.cls}" data-act="readiness"><div class="score">${rd.score}</div><div><div class="eyebrow">READINESS · ${rd.band.label.toUpperCase()}</div><p>${esc(rd.band.msg)}</p></div></button>`;
+    else html += `<button class="card readiness ${rd.band.cls}" data-act="readiness"><div class="score" style="--p:${rd.score}"><span>${rd.score}</span></div><div><div class="eyebrow">READINESS · ${rd.band.label.toUpperCase()}</div><p>${esc(rd.band.msg)}</p></div></button>`;
     // Today's workout
     if (w) {
       html += `<div class="card hero"><div class="row between"><div><div class="eyebrow">${ph && w.type === "lift" ? `WEEK ${ph.week} OF ${ph.of} · ${ph.name.toUpperCase()}` : esc((w.category || "").toUpperCase())}</div><h2>${esc(w.name)}</h2></div><span class="pill">${w.duration || 60} min</span></div>
         ${ph && w.type === "lift" ? `<p class="muted small">${esc(ph.note)}</p>` : ""}
         ${workoutPreview(w, d)}
-        <div class="row gap">${done.some(s => s.workoutId === w.id) ? `<span class="pill good">✓ Completed</span>` : ""}<button class="btn primary grow" data-act="start" data-id="${w.id}">${done.some(s => s.workoutId === w.id) ? "Do it again" : "Start workout"}</button><button class="btn ghost" data-act="day" data-date="${d}">Change</button></div></div>`;
+        <div class="row gap">${done.some(s => s.workoutId === w.id) ? `<span class="pill good">✓ Completed</span>` : ""}<button class="btn primary grow" data-act="start" data-id="${w.id}">${ICONS.play}${done.some(s => s.workoutId === w.id) ? "Do it again" : "Start workout"}</button><button class="btn ghost" data-act="day" data-date="${d}">Change</button></div></div>`;
     } else {
       html += `<div class="card hero"><div class="eyebrow">REST DAY</div><h2>Nothing scheduled</h2><p class="muted">Recover, or pick something to do.</p><div class="row gap"><button class="btn primary grow" data-act="day" data-date="${d}">Pick a workout</button><button class="btn ghost" data-act="start-empty">Empty workout</button></div></div>`;
     }
@@ -394,7 +419,8 @@
   const volume = s => (s.exercises || []).reduce((a, x) => a + x.sets.filter(t => t.done && t.type !== "warmup").reduce((b, t) => b + toUnit(t.w, s.unit) * num(t.r), 0), 0);
   function recentPRs(n) { const out = []; S.sessions.forEach(s => (s.prs || []).forEach(p => out.push({ ...p, date: s.date }))); return out.slice(0, n); }
   function sessionCard(s) {
-    return `<button class="card session-card" data-act="view-session" data-id="${s.id}"><div><div class="eyebrow">${fmtDate(s.date)}${s.duration ? ` · ${fmtDur(s.duration)}` : ""}</div><b>${esc(s.name)}</b><div class="muted small">${s.type === "throws" ? `${completedSets(s)} throw${completedSets(s) === 1 ? "" : "s"}${bestMark(s) ? ` · best ${bestMark(s)} ${esc(s.markUnit)}` : ""}` : `${completedSets(s)} sets · ${fmtNum(volume(s))} ${U()}`}${(s.prs || []).length ? ` · <span class="goodtxt">${s.prs.length} PR</span>` : ""}</div></div><span class="chev">›</span></button>`;
+    const w = workoutById(s.workoutId) || { category: s.type === "throws" ? "Throws" : "Strength", type: s.type };
+    return `<button class="card session-card" data-act="view-session" data-id="${s.id}">${tile(w)}<div class="grow"><b>${esc(s.name)}</b><div class="muted small">${fmtDate(s.date)}${s.duration ? ` · ${fmtDur(s.duration)}` : ""}</div><div class="meta">${s.type === "throws" ? `<span>${completedSets(s)} throw${completedSets(s) === 1 ? "" : "s"}</span>${bestMark(s) ? `<span>Best ${bestMark(s)} ${esc(s.markUnit)}</span>` : ""}` : `<span>${completedSets(s)} sets</span><span>${fmtNum(volume(s))} ${U()}</span>`}${(s.prs || []).length ? `<span class="pr">🏆 ${s.prs.length} PR</span>` : ""}</div></div><span class="chev">›</span></button>`;
   }
   const bestMark = s => Math.max(0, ...(s.blocks || []).flatMap(b => b.attempts.filter(a => a.done && !a.foul).map(a => num(a.mark)))) || 0;
 
@@ -426,12 +452,13 @@
     for (let i = 0; i < 42; i++) {
       const d = addDays(start, i), w = scheduledFor(d), did = sessionsOn(d), out = d.slice(0, 7) !== m;
       const ph = phaseFor(d);
-      cells += `<button class="cell ${out ? "out" : ""} ${d === today() ? "today" : ""} ${ph && ph.name === "Deload" ? "deload" : ""}" data-act="day" data-date="${d}"><b>${pd(d).getDate()}</b>${did.length ? `<i class="dot done"></i>` : w ? `<i class="dot ${w.type}"></i>` : ""}<small>${w ? esc(shortName(w)) : ""}</small></button>`;
+      const past = d < today();
+      cells += `<button class="cell ${out ? "out" : ""} ${d === today() ? "today" : ""} ${ph && ph.name === "Deload" ? "deload" : ""}" data-act="day" data-date="${d}"><b>${pd(d).getDate()}</b>${did.length ? `<i class="dot done"></i>` : w ? `<i class="dot ${past ? "missed" : w.type}"></i>` : "<i></i>"}<small>${did.length ? esc(shortName(workoutById(did[0].workoutId) || did[0])) : w && !past ? esc(shortName(w)) : ""}</small></button>`;
     }
     const ph = phaseFor(today());
-    v.innerHTML = `<div class="row between mb"><button class="btn ghost sm" data-act="cal-move" data-n="-1">‹ Prev</button><button class="btn ghost sm" data-act="cal-today">Today</button><button class="btn ghost sm" data-act="cal-move" data-n="1">Next ›</button></div>
+    v.innerHTML = `<div class="row between mb"><button class="btn ghost sm" data-act="cal-move" data-n="-1" aria-label="Previous month">‹</button><button class="btn ghost sm" data-act="cal-today">Jump to today</button><button class="btn ghost sm" data-act="cal-move" data-n="1" aria-label="Next month">›</button></div>
       <div class="cal"><div class="cal-head">${DAY.map(x => `<span>${x[0]}</span>`).join("")}</div><div class="cal-grid">${cells}</div></div>
-      <div class="legend"><span><i class="dot lift"></i>Lift</span><span><i class="dot throws"></i>Throws</span><span><i class="dot done"></i>Done</span>${S.settings.periodize ? `<span><i class="sq deload"></i>Deload week</span>` : ""}</div>
+      <div class="legend"><span><i class="dot lift"></i>Lift</span><span><i class="dot throws"></i>Throws</span><span><i class="dot done"></i>Done</span><span><i class="dot missed"></i>Missed</span>${S.settings.periodize ? `<span><i class="sq deload"></i>Deload week</span>` : ""}</div>
       <h4 class="section">Weekly plan</h4>
       <div class="card list">${DAYLONG.map((n, i) => { const w = workoutById(S.week[i]); return `<button class="li" data-act="week-day" data-i="${i}"><div><b>${n}</b><div class="muted small">${w ? esc(w.name) : "Rest"}</div></div><span class="chev">›</span></button>`; }).join("")}</div>
       <h4 class="section">Training block</h4>
@@ -472,7 +499,7 @@
     const list = allWorkouts().filter(w => (R.wFilter === "All" || (R.wFilter === "Mine" ? !w.builtIn : w.category === R.wFilter)) && (!R.wQuery || keyOf(w.name + " " + w.description + " " + (w.items || []).map(i => i.name).join(" ")).includes(keyOf(R.wQuery))));
     v.innerHTML = `<div class="row gap"><input class="search grow" id="wQ" placeholder="Search workouts or exercises" value="${esc(R.wQuery)}"><button class="btn primary" data-act="new-workout">+ New</button></div>
       <div class="chips">${cats.map(c => `<button class="chip ${c === R.wFilter ? "on" : ""}" data-act="w-filter" data-cat="${esc(c)}">${esc(c)}</button>`).join("")}</div>
-      <div id="wList">${list.length ? list.map(w => `<button class="card wcard" data-act="open-workout" data-id="${w.id}"><div class="row between"><div><div class="eyebrow">${esc(w.category)}${w.builtIn ? "" : " · MINE"}</div><b>${esc(w.name)}</b></div><span class="pill">${w.duration || 60}m</span></div><p class="muted small">${esc(w.description || (w.items || w.blocks || []).map(x => x.name).slice(0, 4).join(", "))}</p></button>`).join("") : empty("No matches", "Try a different search.")}</div>`;
+      <div id="wList">${list.length ? list.map(w => `<button class="card wcard" data-act="open-workout" data-id="${w.id}">${tile(w)}<div class="grow"><b>${esc(w.name)}</b><p class="muted small clamp2">${esc(w.description || (w.items || w.blocks || []).map(x => x.name).slice(0, 4).join(", "))}</p><div class="meta"><span>${esc(w.category)}</span><span>${w.duration || 60} min</span><span>${(w.items || w.blocks || []).length} ${w.type === "throws" ? "blocks" : "exercises"}</span>${w.builtIn ? "" : `<span class="mine">Mine</span>`}</div></div></button>`).join("") : empty("No matches", "Try a different search.")}</div>`;
   }
   function openWorkout(id) {
     const w = workoutById(id); if (!w) return;
