@@ -24,3 +24,6 @@ If you upload these files to the **same GitHub Pages site** you use now, LiftLog
 ## Install on iPhone
 Safari → Share → **Add to Home Screen** → Add. Open it from the icon.
 Note: the Home Screen app keeps its own storage, separate from Safari. If your history doesn't appear in the installed app, export a backup in Safari (Settings → Export) and import it in the app.
+
+## Import your coach's workout PDF (13.2)
+Plan tab → **Import coach PDF** (or Settings). Pick the PDF your coach sent and LiftLog reads the table: day panels (Mon/Wed/Fri), Weeks 1–3, blocks, RIR targets, set-by-set reps and weights, and the training maxes in the header. You check and fix anything on one screen, then every day goes on your calendar as a coach lift. The coach's weights are used as written; blank weight boxes get LiftLog's suggestion from your last session. The PDF reader (pdf.js) ships inside the app, so it works offline. A scanned or photographed sheet has no text to read, so it needs the original PDF.
