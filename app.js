@@ -5,7 +5,7 @@
   const D = window.LL_DATA;
   const KEY = "liftlog_v12";
   const OLD_KEYS = ["liftlog_v2_data", "liftlog_data_v1"];
-  const VERSION = "12.0.0";
+  const VERSION = "12.1.0";
 
   /* ---------- small utilities ---------- */
   const $ = (s, r = document) => r.querySelector(s);
@@ -344,7 +344,7 @@
     document.documentElement.dataset.theme = S.settings.theme;
     $$("#tabbar button").forEach(b => b.classList.toggle("active", b.dataset.tab === R.tab));
     const v = $("#view");
-    ({ today: renderToday, calendar: renderCalendar, workouts: renderWorkouts, progress: renderProgress, history: renderHistory })[R.tab](v);
+    ({ today: renderToday, calendar: renderCalendar, workouts: renderWorkouts, progress: renderProgress, history: renderProfile })[R.tab](v);
   }
 
   /* ---------- TODAY ---------- */
@@ -380,12 +380,8 @@
       html += `<div class="card hero"><div class="eyebrow">REST DAY</div><h2>Nothing scheduled</h2><p class="muted">Recover, or pick something to do.</p><div class="row gap"><button class="btn primary grow" data-act="day" data-date="${d}">Pick a workout</button><button class="btn ghost" data-act="start-empty">Empty workout</button></div></div>`;
     }
     done.forEach(s => html += sessionCard(s));
-    // Week strip
-    const ws = weekStart(d);
-    html += `<h4 class="section">This week</h4><div class="weekstrip">${Array.from({ length: 7 }, (_, i) => {
-      const dd = addDays(ws, i), sw = scheduledFor(dd), did = sessionsOn(dd).length;
-      return `<button class="wday ${dd === d ? "today" : ""} ${did ? "did" : ""}" data-act="day" data-date="${dd}"><span>${DAY[i]}</span><b>${pd(dd).getDate()}</b><em>${did ? "✓" : sw ? esc(shortName(sw)) : "Rest"}</em></button>`;
-    }).join("")}</div>`;
+    html += miniCalendar(R.homeMonth || d.slice(0, 7));
+    html += musclesCard(R.musDays || 7);
     // Recent PRs
     const prs = recentPRs(5);
     if (prs.length) html += `<h4 class="section">Recent PRs</h4><div class="card list">${prs.map(p => `<div class="li"><div><b>${esc(p.name)}</b><div class="muted small">${fmtDate(p.date)} · ${esc(p.set)}</div></div><span class="pill good">${fmtNum(p.to)} ${U()}</span></div>`).join("")}</div>`;
@@ -554,7 +550,7 @@
   function startWorkout(id, date = today()) {
     if (S.draft && !confirm(`You have "${S.draft.name}" in progress. Replace it?`)) return;
     const w = id ? workoutById(id) : { id: "", name: "Workout", type: "lift", items: [] };
-    S.draft = buildSession(w, date);
+    S.draft = buildSession(w, date); R.exIdx = 0; R.scrollTop0 = true;
     save(true); closeSheet(); openSession();
   }
   function openSession() {
@@ -572,31 +568,67 @@
     const total = s.type === "throws" ? s.blocks.reduce((a, b) => a + b.attempts.length, 0) : s.exercises.reduce((a, x) => a + x.sets.filter(t => t.type !== "warmup").length, 0);
     const doneN = completedSets(s);
     const scroll = el.scrollTop;
-    el.innerHTML = `<header class="sess-top"><button class="btn ghost sm" data-act="sess-min">‹ Hide</button><div class="center"><b>${esc(s.name)}</b><div class="muted small"><span id="sessClock">0:00</span> · ${doneN}/${total} ${s.type === "throws" ? "throws" : "sets"}</div></div><button class="btn primary sm" data-act="sess-finish">Finish</button></header>
-      <div class="progressbar"><i style="width:${total ? Math.round(doneN / total * 100) : 0}%"></i></div>
-      <div class="sess-body">
-        <div class="row gap wrap mb">${s.phase ? `<span class="pill">${esc(s.phase)}</span>` : ""}${s.readiness !== "" && s.readiness != null ? `<span class="pill">Readiness ${s.readiness}</span>` : ""}<button class="pill btnpill" data-act="guide-pick">▶ Warm-up</button><button class="pill btnpill" data-act="plate-calc">Plate math</button></div>
+    const focus = s.type === "lift" && R.sessMode !== "list" && s.exercises.length;
+    if (focus) R.exIdx = clamp(R.exIdx ?? firstOpenIdx(s), 0, s.exercises.length - 1);
+    const top = `<header class="sess-top"><button class="btn ghost sm" data-act="sess-min">‹ Hide</button><div class="center"><b>${esc(s.name)}</b><div class="muted small"><span id="sessClock">0:00</span> · ${doneN}/${total} ${s.type === "throws" ? "throws" : "sets"}</div></div><button class="btn primary sm" data-act="sess-finish">Finish</button></header>
+      <div class="progressbar"><i style="width:${total ? Math.round(doneN / total * 100) : 0}%"></i></div>`;
+    const extras = `<div class="field mt"><label>Body weight (${U()})</label><input type="number" inputmode="decimal" data-sf="bodyWeight" value="${esc(s.bodyWeight)}"></div>
+        <div class="field"><label>Session notes</label><textarea data-sf="notes" rows="2" placeholder="How did it go?">${esc(s.notes)}</textarea></div>
+        <div class="row gap mt"><button class="btn primary grow" data-act="sess-finish">Finish workout</button><button class="btn ghost danger" data-act="sess-discard">Discard</button></div>`;
+    if (focus) {
+      const x = s.exercises[R.exIdx];
+      el.innerHTML = top + `<div class="ex-strip">${s.exercises.map((e, i) => { const w = e.sets.filter(t => t.type !== "warmup"); const st = w.length && w.every(t => t.done) ? "done" : w.some(t => t.done) ? "part" : ""; return `<button class="strip-chip ${i === R.exIdx ? "on" : ""} ${st} ${e.skipped ? "skipped" : ""}" data-act="ex-go" data-i="${i}">${esc(e.label || String(i + 1))}</button>`; }).join("")}<button class="strip-chip add" data-act="sess-add-ex" aria-label="Add exercise">+</button><button class="strip-chip list" data-act="sess-mode" data-mode="list">All</button></div>
+        <div class="sess-body focus">${renderFocus(x, s)}
+        ${R.exIdx === s.exercises.length - 1 ? extras : ""}</div>
+        <nav class="sess-nav"><button data-act="ex-step" data-n="-1" ${R.exIdx === 0 ? "disabled" : ""} aria-label="Previous exercise">←</button><button data-act="sess-min" aria-label="Close">✕</button><button data-act="ex-step" data-n="1" ${R.exIdx === s.exercises.length - 1 ? "disabled" : ""} aria-label="Next exercise">→</button></nav>`;
+      el.classList.add("has-nav");
+    } else {
+      el.classList.remove("has-nav");
+      el.innerHTML = top + `<div class="sess-body">
+        <div class="row gap wrap mb">${s.phase ? `<span class="pill">${esc(s.phase)}</span>` : ""}${s.readiness !== "" && s.readiness != null ? `<span class="pill">Readiness ${s.readiness}</span>` : ""}<button class="pill btnpill" data-act="guide-pick">▶ Warm-up</button><button class="pill btnpill" data-act="plate-calc">Plate math</button>${s.type === "lift" ? `<button class="pill btnpill" data-act="sess-mode" data-mode="focus">One at a time</button>` : ""}</div>
         ${s.type === "throws" ? renderThrowBlocks(s) : s.exercises.map(renderExercise).join("")}
         ${s.type === "lift" ? `<button class="btn ghost full" data-act="sess-add-ex">+ Add exercise</button>` : `<button class="btn ghost full" data-act="sess-add-block">+ Add practice block</button>`}
-        <div class="field mt"><label>Body weight (${U()})</label><input type="number" inputmode="decimal" data-sf="bodyWeight" value="${esc(s.bodyWeight)}"></div>
-        <div class="field"><label>Notes</label><textarea data-sf="notes" rows="2" placeholder="How did it go?">${esc(s.notes)}</textarea></div>
-        <div class="row gap mt"><button class="btn primary grow" data-act="sess-finish">Finish workout</button><button class="btn ghost danger" data-act="sess-discard">Discard</button></div>
-      </div>`;
-    el.scrollTop = scroll;
+        ${extras}</div>`;
+    }
+    el.scrollTop = focus && R.scrollTop0 ? 0 : scroll; R.scrollTop0 = false;
     tickClock();
   }
-  function renderExercise(x) {
+  function firstOpenIdx(s) { const i = s.exercises.findIndex(x => !x.skipped && x.sets.some(t => t.type === "work" && !t.done)); return i < 0 ? 0 : i; }
+  function renderFocus(x, s) {
+    const max = x.kind === "load" ? getMax(x.name) : null;
+    const work = x.sets.filter(t => t.type !== "warmup");
+    const pct = work.length ? Math.round(work.filter(t => t.done).length / work.length * 100) : 0;
+    const pair = x.label && /\d$/.test(x.label) ? s.exercises.filter(e => e.label && e.label[0] === x.label[0]) : [];
+    return `<div class="ex-hero">
+        <div class="row between"><span class="lbl big">${esc(x.label || "")}</span><button class="icon-btn light" data-act="ex-menu" data-ex="${x.id}" aria-label="Exercise options">⋯</button></div>
+        <h2>${esc(x.name)}</h2>
+        <div class="hero-meta">${max ? `<span>Max: <b>${fmtNum(max.value)}</b></span>` : `<span>No max yet</span>`}<span>${work.length} × ${esc(x.reps || "—")}</span>${x.why && x.why !== "Log a set to calibrate" ? `<span>${esc(x.why)}</span>` : ""}</div>
+        ${pair.length > 1 ? `<p class="pair-note">Superset: ${pair.map(e => `<b class="${e === x ? "cur" : ""}">${esc(e.label)} ${esc(e.name)}</b>`).join(" → ")}</p>` : ""}
+        <div class="hero-bar"><i style="width:${pct}%"></i></div>
+      </div>
+      <div class="action-row">
+        <button class="act-chip ${x.skipped ? "on" : ""}" data-act="ex-skip" data-ex="${x.id}">⦸ ${x.skipped ? "Skipped" : "Skip"}</button>
+        <button class="act-chip ${x.journal ? "on" : ""}" data-act="ex-journal" data-ex="${x.id}">✎ Notes</button>
+        <button class="act-chip" data-act="ex-history" data-name="${esc(x.name)}">↗ History</button>
+        ${x.subs.length ? `<button class="act-chip" data-act="ex-menu" data-ex="${x.id}">⇄ Swap</button>` : ""}
+      </div>
+      ${x.cue || x.notes ? `<p class="cue">${esc(x.cue || x.notes)}</p>` : ""}
+      ${x.journal ? `<p class="cue journal">📝 ${esc(x.journal)}</p>` : ""}
+      ${x.last ? `<p class="muted small last">Last time (${fmtDate(x.lastDate, { month: "short", day: "numeric" })}): ${esc(x.last)}</p>` : ""}
+      ${renderExercise(x, true)}`;
+  }
+  function renderExercise(x, bare = false) {
     const max = x.kind === "load" ? getMax(x.name) : null;
     const work = x.sets.filter(t => t.type !== "warmup");
     const allDone = work.length && work.every(t => t.done);
     let warmIdx = 0, workIdx = 0;
     const lastDone = [...x.sets].reverse().find(t => t.done && t.type === "work");
-    return `<article class="ex ${allDone ? "complete" : ""}" data-ex="${x.id}">
-      <div class="ex-head"><div class="ex-title">${x.label ? `<span class="lbl big">${esc(x.label)}</span>` : ""}<div><b>${esc(x.name)}</b><div class="muted small">${work.length} × ${esc(x.reps || "—")}${x.why ? ` · ${esc(x.why)}` : ""}</div></div></div><button class="icon-btn" data-act="ex-menu" data-ex="${x.id}" aria-label="Exercise options">⋯</button></div>
+    return `<article class="ex ${allDone ? "complete" : ""} ${bare ? "bare" : ""} ${x.skipped ? "skipped" : ""}" data-ex="${x.id}">
+      ${bare ? "" : `<div class="ex-head"><div class="ex-title">${x.label ? `<span class="lbl big">${esc(x.label)}</span>` : ""}<div><b>${esc(x.name)}</b><div class="muted small">${work.length} × ${esc(x.reps || "—")}${x.why ? ` · ${esc(x.why)}` : ""}</div></div></div><button class="icon-btn" data-act="ex-menu" data-ex="${x.id}" aria-label="Exercise options">⋯</button></div>
       ${x.cue ? `<p class="cue">${esc(x.cue)}</p>` : x.notes ? `<p class="cue">${esc(x.notes)}</p>` : ""}
-      ${x.last ? `<p class="muted small last">Last (${fmtDate(x.lastDate, { month: "short", day: "numeric" })}): ${esc(x.last)}</p>` : ""}
+      ${x.last ? `<p class="muted small last">Last (${fmtDate(x.lastDate, { month: "short", day: "numeric" })}): ${esc(x.last)}</p>` : ""}`}
       <div class="sets ${x.kind}">
-        <div class="set-h"><span>Set</span><span>Target</span>${x.kind === "load" ? `<span>${U()}</span>` : ""}<span>${x.kind === "time" ? "Done" : "Reps"}</span><span></span></div>
+        <div class="set-h"><span>Set</span><span>Target</span>${x.kind === "load" ? `<span>Weight</span>` : ""}<span>${x.kind === "time" ? "Done" : "Reps"}</span><span></span></div>
         ${x.sets.map(t => {
           const lab = t.type === "warmup" ? `W${++warmIdx}` : String(++workIdx);
           const target = x.kind === "load" ? `${t.tw ? t.tw + "×" : ""}${esc(t.tr)}` : esc(t.tr);
@@ -636,8 +668,25 @@
       buzz(25);
       checkLivePR(x, t);
       if (t.type === "work" || x.sets.indexOf(t) === x.sets.length - 1) startRest(nextRestFor(x, t));
+      if (t.type === "work") autoAdvance(x);
     } else { t.done = false; t.effort = ""; }
     save(); renderSession();
+  }
+  // In one-at-a-time mode, move to the superset partner, or to the next exercise once this one is done.
+  function autoAdvance(x) {
+    if (R.sessMode === "list") return;
+    const list = S.draft.exercises, i = list.indexOf(x);
+    const open = e => !e.skipped && e.sets.some(t => t.type === "work" && !t.done);
+    let next = -1;
+    if (x.label && /\d$/.test(x.label)) {
+      const group = list.filter(e => e.label && e.label[0] === x.label[0]);
+      const gi = group.indexOf(x);
+      for (let k = 1; k <= group.length; k++) { const cand = group[(gi + k) % group.length]; if (cand !== x && open(cand)) { next = list.indexOf(cand); break; } }
+      if (next < 0 && open(x)) return;
+    }
+    if (next < 0 && !open(x)) next = list.findIndex((e, j) => j > i && open(e));
+    if (next < 0 && !open(x)) next = list.findIndex(open);
+    if (next >= 0 && next !== i) setTimeout(() => { R.exIdx = next; R.scrollTop0 = true; renderSession(); }, 450);
   }
   // Pairs (A1/A2) rest briefly between the two movements and fully after the second.
   function nextRestFor(x, t) {
@@ -690,7 +739,7 @@
     s.finishedAt = new Date().toISOString();
     s.duration = Math.round((new Date(s.finishedAt) - new Date(s.startedAt)) / 1000);
     if (s.type === "lift") {
-      s.exercises.forEach(x => x.sets = x.sets.filter(t => t.done || t.type === "work"));
+      s.exercises.forEach(x => x.sets = x.sets.filter(t => t.done || (t.type === "work" && !x.skipped)));
       s.prs = updateMaxesFromSession(s);
     } else {
       s.prs = throwPRs(s);
@@ -803,15 +852,22 @@
     S.sessions.filter(s => s.type === "throws").forEach(s => (s.blocks || []).forEach(b => b.attempts.forEach(a => { const k = b.implement || s.implement || "Throws"; if (a.done && !a.foul && num(a.mark) && (!best[k] || num(a.mark) > best[k].mark)) best[k] = { impl: k, mark: num(a.mark), unit: s.markUnit, date: s.date }; })));
     return Object.values(best);
   }
-  function openLiftHistory(name) {
-    const max = getMax(name), series = liftSeries(name);
-    const rows = S.sessions.filter(s => s.type === "lift").flatMap(s => (s.exercises || []).filter(x => keyOf(x.name) === keyOf(name)).map(x => ({ s, x }))).slice(0, 15);
-    openSheet(`<div class="eyebrow">LIFT</div><h3>${esc(exInfo(name).name || name)}</h3>
+  function openLiftHistory(name, range = R.histRange || "10") {
+    R.histRange = range;
+    const max = getMax(name), all = liftSeries(name);
+    const series = range === "10" ? all.slice(-10) : all;
+    const bestV = Math.max(0, ...all.map(p => p.value));
+    const rows = all.slice().reverse();
+    openSheet(`<div class="hist-head"><h3>${esc(exInfo(name).name || name)}</h3>${max ? `<span class="max-badge">Current max: ${fmtNum(max.value)}</span>` : ""}</div>
+      <div class="tabs"><button class="${range === "10" ? "on" : ""}" data-act="hist-range" data-name="${esc(name)}" data-r="10">Last 10</button><button class="${range === "all" ? "on" : ""}" data-act="hist-range" data-name="${esc(name)}" data-r="all">All</button></div>
+      <div class="card flat">${lineChart(series, U())}</div>
+      <div class="results"><div class="res-h"><span>Result</span><span>Top set</span><span>Date</span></div>
+      ${rows.length ? rows.map(p => `<div class="res ${p.value === bestV ? "best" : ""}"><span>${p.value === bestV ? "★ " : ""}<b>${fmtNum(p.value)}</b></span><span class="muted">${esc(p.top)}</span><span class="muted">${fmtDate(p.date, { month: "short", day: "numeric", year: "numeric" })}</span></div>`).join("") : `<p class="muted small">Not logged yet. Results show up after your first session.</p>`}</div>
+      <p class="muted small">Result = estimated max from your best set that day.</p>
+      <h4 class="section">Set your max</h4>
       <div class="row gap"><input type="number" inputmode="decimal" id="histMax" value="${max ? Math.round(max.value) : ""}" placeholder="Max (${U()})"><button class="btn primary" data-act="save-max" data-name="${esc(name)}">Save max</button></div>
       <p class="muted small">${max ? `${max.source === "tested" ? "Tested" : "Estimated"} ${fmtDate(max.date)}` : "No max saved"}</p>
       ${max ? `<div class="pcts">${[1, 2, 3, 4, 5, 6, 8, 10, 12].map(r => `<div><b>${roundW(max.value * pctFor(r))}</b><span>${r} rep${r > 1 ? "s" : ""}</span></div>`).join("")}</div>` : ""}
-      <h4 class="section">Estimated max over time</h4>${lineChart(series, U())}
-      <h4 class="section">Recent sessions</h4>${rows.length ? `<div class="list">${rows.map(({ s, x }) => `<div class="li"><div><b>${fmtDate(s.date)}</b><div class="muted small">${x.sets.filter(t => t.done && t.type !== "warmup").map(t => t.w ? `${t.w}×${t.r}` : t.r).join(", ") || "—"}</div></div></div>`).join("")}</div>` : `<p class="muted small">Not logged yet.</p>`}
       ${max ? `<button class="btn ghost danger full mt" data-act="del-max" data-name="${esc(name)}">Delete max</button>` : ""}`);
   }
   function openThrowHistory(impl) {
@@ -824,6 +880,108 @@
     const g = S.goals.find(x => x.id === id) || { id: uid(), title: "", current: "", target: "", unit: "", deadline: "", done: false, isNew: true };
     openSheet(`<h3>${g.isNew ? "New goal" : "Edit goal"}</h3><label>Goal<input id="gTitle" value="${esc(g.title)}" placeholder="Bench 315"></label><div class="grid3"><label>Current<input id="gCur" value="${esc(g.current)}"></label><label>Target<input id="gTar" value="${esc(g.target)}"></label><label>Unit<input id="gUnit" value="${esc(g.unit)}" placeholder="lb / ft"></label></div><label>Deadline<input type="date" id="gDate" value="${esc(g.deadline)}"></label><label class="toggle"><input type="checkbox" id="gDone" ${g.done ? "checked" : ""}> Achieved</label>
       <div class="row gap mt"><button class="btn primary grow" data-act="goal-save" data-id="${g.id}">Save</button>${g.isNew ? "" : `<button class="btn ghost danger" data-act="goal-del" data-id="${g.id}">Delete</button>`}</div>`);
+  }
+
+  /* ---------- muscles worked ---------- */
+  const MUSCLE_NAMES = { chest: "Chest", shoulders: "Shoulders", biceps: "Biceps", triceps: "Triceps", forearms: "Forearms", abs: "Abs", obliques: "Obliques", quads: "Quads", hamstrings: "Hamstrings", glutes: "Glutes", calves: "Calves", lats: "Lats / upper back", traps: "Traps", lowerback: "Lower back" };
+  function musclesFor(name) {
+    const n = keyOf(name), cat = exInfo(name).category || "", m = {};
+    const add = (k, v) => m[k] = Math.max(m[k] || 0, v);
+    if (/bench|chest|push-up|pushup|fly|dip|pec|chest pass/.test(n)) { add("chest", 1); add("triceps", .5); add("shoulders", .4); }
+    if (/overhead press|shoulder press|push press|jerk|lateral raise|delt|military|arnold|landmine press/.test(n)) { add("shoulders", 1); add("triceps", .5); }
+    if (/rear delt|face pull|reverse pec|pull-apart/.test(n)) { add("shoulders", .8); add("traps", .5); }
+    if (/row|pulldown|pull-up|pullup|chin|pullover|straight-arm|preacher pull|lat /.test(n)) { add("lats", 1); add("biceps", .5); add("traps", .3); }
+    if (/curl/.test(n) && !/leg|hamstring|nordic/.test(n) || cat === "Biceps") { add("biceps", 1); add("forearms", .3); }
+    if (/pushdown|triceps|skull|jm press|close-grip|kickback/.test(n) || cat === "Triceps") add("triceps", 1);
+    if (/squat|leg press|lunge|step-up|leg extension|hack|pendulum|sissy/.test(n)) { add("quads", 1); add("glutes", .6); }
+    if (/deadlift|rdl|romanian|good morning|hip thrust|hamstring|nordic|glute|swing|back extension|pull-through/.test(n)) { add("hamstrings", 1); add("glutes", 1); add("lowerback", .5); }
+    if (/clean|snatch|high pull/.test(n)) { add("quads", .6); add("glutes", .7); add("hamstrings", .6); add("traps", .8); add("shoulders", .3); }
+    if (/jump|bound|pogo|hop|sprint|skater/.test(n)) { add("quads", .7); add("glutes", .6); add("calves", .6); }
+    if (/calf/.test(n)) add("calves", 1);
+    if (/plank|rollout|leg raise|dead bug|crunch|sit-up|hollow|bird dog|ab /.test(n)) add("abs", 1);
+    if (/pallof|chop|lift|rotation|rotational|landmine|oblique|side plank|copenhagen|suitcase/.test(n) && !/deadlift/.test(n)) { add("obliques", 1); add("abs", .5); }
+    if (/carry|shrug/.test(n)) { add("traps", 1); add("forearms", .8); }
+    if (/throw|toss|slam|discus|shot|hammer/.test(n)) { add("obliques", .7); add("shoulders", .5); add("chest", .3); add("glutes", .3); }
+    if (!Object.keys(m).length) { if (/Lower/.test(cat)) { add("quads", .7); add("glutes", .7); } else if (/Upper/.test(cat)) { add("chest", .5); add("lats", .5); } else if (cat === "Shoulders") add("shoulders", 1); else if (cat === "Core") add("abs", 1); }
+    return m;
+  }
+  function muscleLoad(days = 7) {
+    const from = addDays(today(), -(days - 1)), load = {};
+    S.sessions.filter(s => s.date >= from && s.type === "lift").forEach(s => (s.exercises || []).forEach(x => {
+      const n = x.sets.filter(t => t.done && t.type !== "warmup").length; if (!n) return;
+      Object.entries(musclesFor(x.name)).forEach(([k, v]) => load[k] = (load[k] || 0) + n * v);
+    }));
+    return load;
+  }
+  function bodyMap(load) {
+    const lvl = v => !v ? 0 : v >= 10 ? 4 : v >= 6 ? 3 : v >= 3 ? 2 : 1;
+    const part = (k, shape) => `<g class="mus l${lvl(load[k])}" data-tip="${MUSCLE_NAMES[k]}: ${load[k] ? Math.round(load[k] * 10) / 10 + " sets" : "not trained"}">${shape}</g>`;
+    const E = (cx, cy, rx, ry) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"/>`;
+    const Rr = (x, y, w, h, r = 6) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/>`;
+    const base = `<g class="body-base"><circle cx="60" cy="18" r="12"/>${Rr(54, 28, 12, 10, 3)}${E(19, 138, 5, 7)}${E(101, 138, 5, 7)}${E(47, 228, 8, 5)}${E(73, 228, 8, 5)}</g>`;
+    const front = `<svg viewBox="0 0 120 240" class="body" aria-label="Front">${base}
+      ${part("shoulders", E(34, 52, 11, 10) + E(86, 52, 11, 10))}${part("chest", Rr(40, 46, 19, 24, 7) + Rr(61, 46, 19, 24, 7))}
+      ${part("biceps", E(27, 80, 7, 15) + E(93, 80, 7, 15))}${part("forearms", E(22, 112, 6, 16) + E(98, 112, 6, 16))}
+      ${part("abs", Rr(49, 73, 22, 42, 7))}${part("obliques", E(42, 95, 5, 17) + E(78, 95, 5, 17))}
+      ${part("quads", E(49, 152, 11, 30) + E(71, 152, 11, 30))}${part("calves", E(48, 202, 7, 20) + E(72, 202, 7, 20))}</svg>`;
+    const back = `<svg viewBox="0 0 120 240" class="body" aria-label="Back">${base}
+      ${part("traps", `<path d="M44 44 L60 32 L76 44 L68 58 L52 58 Z"/>`)}${part("shoulders", E(34, 52, 11, 10) + E(86, 52, 11, 10))}
+      ${part("lats", `<path d="M42 56 Q38 80 50 98 L58 92 L56 60 Z"/><path d="M78 56 Q82 80 70 98 L62 92 L64 60 Z"/>`)}
+      ${part("triceps", E(27, 80, 7, 15) + E(93, 80, 7, 15))}${part("forearms", E(22, 112, 6, 16) + E(98, 112, 6, 16))}
+      ${part("lowerback", Rr(50, 96, 20, 18, 6))}${part("glutes", E(50, 126, 11, 11) + E(70, 126, 11, 11))}
+      ${part("hamstrings", E(49, 162, 10, 24) + E(71, 162, 10, 24))}${part("calves", E(48, 204, 8, 18) + E(72, 204, 8, 18))}</svg>`;
+    return `<div class="chart-wrap bodymap">${front}${back}<div class="tip" hidden></div></div>`;
+  }
+  function musclesCard(days) {
+    const load = muscleLoad(days);
+    const top = Object.entries(load).sort((a, b) => b[1] - a[1]);
+    return `<div class="card"><div class="row between"><b>Muscles worked</b><div class="tabs sm">${[7, 30].map(d => `<button class="${days === d ? "on" : ""}" data-act="mus-range" data-d="${d}">${d} days</button>`).join("")}</div></div>
+      ${bodyMap(days === 30 ? Object.fromEntries(Object.entries(load).map(([k, v]) => [k, v / 4])) : load)}
+      <div class="mus-legend"><span>Fewer sets</span><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><span>10+ / wk</span></div>
+      ${top.length ? `<p class="muted small">${top.slice(0, 5).map(([k, v]) => `${MUSCLE_NAMES[k]} ${Math.round(v)}`).join(" · ")} sets</p>` : `<p class="muted small">Finish a lift and the worked muscles light up here.</p>`}</div>`;
+  }
+  function miniCalendar(m) {
+    const first = pd(m + "-01"), start = addDays(m + "-01", -first.getDay());
+    let cells = "";
+    for (let i = 0; i < 42; i++) {
+      const d = addDays(start, i); if (i >= 35 && d.slice(0, 7) !== m) break;
+      const w = scheduledFor(d), did = sessionsOn(d).length, out = d.slice(0, 7) !== m;
+      const dot = did ? "done" : w && d >= today() ? w.type : w ? "missed" : "";
+      cells += `<button class="mc ${out ? "out" : ""} ${d === today() ? "today" : ""}" data-act="day" data-date="${d}"><span>${pd(d).getDate()}</span>${dot ? `<i class="dot ${dot}"></i>` : "<i></i>"}</button>`;
+    }
+    return `<div class="card mini-cal"><div class="row between"><button class="icon-btn" data-act="home-month" data-n="-1" aria-label="Previous month">‹</button><b>${first.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</b><button class="icon-btn" data-act="home-month" data-n="1" aria-label="Next month">›</button></div>
+      <div class="mc-head">${DAY.map(x => `<span>${x.toUpperCase()}</span>`).join("")}</div><div class="mc-grid">${cells}</div>
+      <div class="legend"><span><i class="dot done"></i>Done</span><span><i class="dot lift"></i>Lift</span><span><i class="dot throws"></i>Throws</span><span><i class="dot missed"></i>Missed</span></div></div>`;
+  }
+
+  /* ---------- PROFILE ---------- */
+  function renderProfile(v) {
+    const range = R.statRange || "latest";
+    setTop(`${S.sessions.length} SESSIONS`, S.settings.name || "Profile");
+    let list;
+    if (range === "latest") list = S.sessions.slice(0, 1);
+    else list = S.sessions.filter(s => daysBetween(s.date, today()) < (range === "7" ? 7 : 30));
+    const lifts = list.filter(s => s.type === "lift");
+    const sets = list.reduce((a, s) => a + completedSets(s), 0);
+    const reps = lifts.reduce((a, s) => a + s.exercises.reduce((b, x) => b + x.sets.filter(t => t.done && t.type !== "warmup").reduce((c, t) => c + num(t.r), 0), 0), 0);
+    const ton = lifts.reduce((a, s) => a + volume(s), 0);
+    const dur = list.reduce((a, s) => a + num(s.duration), 0);
+    const prs = list.flatMap(s => (s.prs || []).map(p => ({ ...p, date: s.date })));
+    let html = `<div class="tabs">${[["latest", "Latest session"], ["7", "Last 7 days"], ["30", "Last 30 days"]].map(([k, l]) => `<button class="${range === k ? "on" : ""}" data-act="stat-range" data-r="${k}">${l}</button>`).join("")}</div>
+      ${range === "latest" && list[0] ? `<p class="muted small">${esc(list[0].name)} · ${fmtDate(list[0].date)}</p>` : ""}
+      <div class="stat-grid">
+        <div class="stat"><span>Sets completed</span><b>${fmtNum(sets)}</b></div>
+        <div class="stat"><span>Total reps</span><b>${fmtNum(reps)}</b></div>
+        <div class="stat"><span>Tonnage</span><b>${fmtNum(ton)}</b><em>${U()} total</em></div>
+        <div class="stat"><span>${range === "latest" ? "Session duration" : "Time training"}</span><b>${fmtDur(dur)}</b>${range !== "latest" ? `<em>${list.length} session${list.length === 1 ? "" : "s"}</em>` : ""}</div>
+      </div>
+      <h4 class="section">🏆 New PRs</h4>
+      ${prs.length ? prs.map(p => `<div class="pr-bar"><span>${esc(p.name)}</span><b>${fmtNum(p.to)}</b></div>`).join("") : `<p class="muted small">No new PRs in this window.</p>`}
+      <h4 class="section">History</h4>`;
+    if (!S.sessions.length) html += empty("No sessions yet", "Finish a workout and it shows up here. You can also import a backup from Settings.");
+    let month = "";
+    S.sessions.slice(0, 300).forEach(s => { const m = s.date.slice(0, 7); if (m !== month) { month = m; html += `<div class="eyebrow mtop">${pd(m + "-01").toLocaleDateString(undefined, { month: "long", year: "numeric" }).toUpperCase()}</div>`; } html += sessionCard(s); });
+    v.innerHTML = html;
   }
 
   /* ---------- HISTORY ---------- */
@@ -1002,6 +1160,11 @@
     // session
     "sess-min": () => { collectInputs(); save(); closeSessionView(); },
     "sess-finish": finishSession,
+    "ex-go": b => { collectInputs(); R.exIdx = num(b.dataset.i); R.scrollTop0 = true; renderSession(); },
+    "ex-step": b => { collectInputs(); R.exIdx = clamp((R.exIdx || 0) + num(b.dataset.n), 0, S.draft.exercises.length - 1); R.scrollTop0 = true; save(); renderSession(); },
+    "sess-mode": b => { collectInputs(); R.sessMode = b.dataset.mode; R.scrollTop0 = true; renderSession(); },
+    "ex-skip": b => { collectInputs(); const x = findEx(b.dataset.ex); x.skipped = !x.skipped; save(); if (x.skipped) autoAdvance(x); renderSession(); },
+    "ex-journal": b => { collectInputs(); const x = findEx(b.dataset.ex); const v = prompt(`Notes for ${x.name}`, x.journal || ""); if (v === null) return; x.journal = v.trim(); save(); renderSession(); },
     "sess-discard": () => { if (!confirm("Discard this workout? Nothing will be saved.")) return; S.draft = null; R.rest = null; tickRest(); save(true); closeSessionView(); },
     "set-done": b => { collectInputs(); toggleSet(b.dataset.ex, b.dataset.set); },
     "effort": b => { collectInputs(); const x = findEx(b.dataset.ex), t = x?.sets.find(q => q.id === b.dataset.set); if (!t) return; t.effort = b.dataset.e; autoregulate(x, t); save(); renderSession(); },
@@ -1013,8 +1176,9 @@
     "ex-reload": b => { const x = findEx(b.dataset.ex); reloadExercise(x); save(); closeSheet(); renderSession(); },
     "ex-up": b => { const l = S.draft.exercises, i = l.findIndex(x => x.id === b.dataset.ex); if (i > 0) [l[i - 1], l[i]] = [l[i], l[i - 1]]; save(); closeSheet(); renderSession(); },
     "ex-remove": b => { S.draft.exercises = S.draft.exercises.filter(x => x.id !== b.dataset.ex); save(); closeSheet(); renderSession(); },
-    "ex-history": b => openLiftHistory(b.dataset.name),
-    "sess-add-ex": () => { collectInputs(); openExercisePicker(name => { const n = S.draft.exercises.length; const label = String.fromCharCode(65 + new Set(S.draft.exercises.map(x => (x.label || "A")[0])).size); S.draft.exercises.push(makeExercise({ name, sets: 3, reps: kindOf(name, "8") === "time" ? "30 sec" : "8", rest: S.settings.rest }, n ? label : "A")); save(); closeSheet(); renderSession(); setTimeout(() => $("#session").scrollTo({ top: $("#session").scrollHeight, behavior: "smooth" }), 50); }); },
+    "ex-history": b => { collectInputs(); openLiftHistory(b.dataset.name); },
+    "hist-range": b => openLiftHistory(b.dataset.name, b.dataset.r),
+    "sess-add-ex": () => { collectInputs(); openExercisePicker(name => { const n = S.draft.exercises.length; const label = String.fromCharCode(65 + new Set(S.draft.exercises.map(x => (x.label || "A")[0])).size); S.draft.exercises.push(makeExercise({ name, sets: 3, reps: kindOf(name, "8") === "time" ? "30 sec" : "8", rest: S.settings.rest }, n ? label : "A")); R.exIdx = S.draft.exercises.length - 1; save(); closeSheet(); renderSession(); setTimeout(() => $("#session").scrollTo({ top: $("#session").scrollHeight, behavior: "smooth" }), 50); }); },
     "sess-add-block": () => { collectInputs(); const name = prompt("Block name", "Full throws"); if (!name) return; S.draft.blocks.push({ id: uid(), name, implement: S.draft.implement || "Discus", min: 4, max: 8, cue: "", attempts: Array.from({ length: 4 }, () => ({ id: uid(), mark: "", foul: false, done: false })) }); save(); renderSession(); },
     "att-done": b => { collectInputs(); const bl = findBlock(b.dataset.block), a = bl?.attempts.find(q => q.id === b.dataset.att); if (!a) return; a.done = !a.done; if (a.done) buzz(20); save(); renderSession(); },
     "foul": b => { collectInputs(); const bl = findBlock(b.dataset.block), a = bl?.attempts.find(q => q.id === b.dataset.att); if (!a) return; a.foul = !a.foul; if (a.foul) a.done = true; save(); renderSession(); },
@@ -1035,6 +1199,9 @@
     "goal-del": b => { S.goals = S.goals.filter(x => x.id !== b.dataset.id); save(); closeSheet(); render(); },
     // history
     "view-session": b => viewSession(b.dataset.id),
+    "stat-range": b => { R.statRange = b.dataset.r; render(); },
+    "mus-range": b => { R.musDays = num(b.dataset.d); render(); },
+    "home-month": b => { const d = pd((R.homeMonth || today().slice(0, 7)) + "-01"); d.setMonth(d.getMonth() + num(b.dataset.n)); R.homeMonth = ds(d).slice(0, 7); render(); },
     "repeat-session": b => repeatSession(b.dataset.id),
     "delete-session": b => { if (!confirm("Delete this session?")) return; S.sessions = S.sessions.filter(s => s.id !== b.dataset.id); save(); closeSheet(); render(); },
     "edit-session-date": b => { const s = S.sessions.find(x => x.id === b.dataset.id); const d = prompt("New date (YYYY-MM-DD)", s.date); if (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) { s.date = d; S.sessions.sort((a, c) => c.date.localeCompare(a.date)); save(); closeSheet(); render(); } },
