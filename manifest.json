@@ -1,31 +1,18 @@
 {
   "id": "./",
-  "name": "LiftLog V11 Rep-Max, Warm-Up & Throws Coach",
+  "name": "LiftLog",
   "short_name": "LiftLog",
-  "description": "Offline-first adaptive lifting and throws coach with a saved rep-max load algorithm, searchable plans, power-contrast substitutions, guided warm-ups and cooldowns, smart workout recommendations, practice coaching, goals, and custom themes.",
+  "description": "Program-driven lifting and throws log: percentage-based weights from your maxes, a training calendar, PR tracking and readiness check-ins. Works offline.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait-primary",
-  "background_color": "#070b12",
-  "theme_color": "#0a0f1a",
-  "categories": [
-    "fitness",
-    "sports",
-    "health"
-  ],
+  "orientation": "portrait",
+  "background_color": "#0b0f17",
+  "theme_color": "#0b0f17",
+  "categories": ["fitness", "sports", "health"],
   "icons": [
-    {
-      "src": "./icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "./icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
-    }
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }
