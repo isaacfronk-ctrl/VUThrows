@@ -5,7 +5,7 @@
   const D = window.LL_DATA;
   const KEY = "liftlog_v12";
   const OLD_KEYS = ["liftlog_v2_data", "liftlog_data_v1"];
-  const VERSION = "12.2.0";
+  const VERSION = "13.0.0";
 
   /* ---------- small utilities ---------- */
   const $ = (s, r = document) => r.querySelector(s);
@@ -50,29 +50,41 @@
 
   /* ---------- state ---------- */
   let S = null;
-  const R = { tab: "today", session: null, timer: null, rest: null, calMonth: null, wFilter: "All", wQuery: "", progLift: "", picker: null, guide: null, deferredPrompt: null };
+  const R = { tab: "throws", session: null, timer: null, rest: null, calMonth: null, wFilter: "All", wQuery: "", progLift: "", picker: null, guide: null, deferredPrompt: null };
 
   function defaults() {
     return {
-      version: 12, createdAt: new Date().toISOString(),
-      settings: { unit: "lb", rounding: 5, rest: 120, autoMax: true, warmupSets: true, periodize: true, theme: "dark", markUnit: "ft", name: "" },
+      version: 13, createdAt: new Date().toISOString(),
+      settings: { unit: "lb", rounding: 5, rest: 120, autoMax: true, warmupSets: true, periodize: true, theme: "dark", markUnit: "ft", name: "", season: "auto", implements: { discus: "2 kg" }, events: ["discus"], mainEvent: "discus" },
       maxes: {}, custom: { exercises: [], workouts: [] }, hidden: [],
-      week: D.week.map(w => w.workout), schedule: {},
+      week: ["", "bi-coach-lift", "", "bi-coach-lift", "", "bi-coach-lift", ""], schedule: {},
+      throwWeek: ["", "bi-discus-light", "bi-discus-main", "", "bi-discus-main", "", "bi-discus-medium"], throwSchedule: {},
       block: { start: weekStart(today()), length: 4 },
-      sessions: [], readiness: {}, goals: [], draft: null, migratedFrom: null, lastBackup: null
+      sessions: [], meets: [], readiness: {}, goals: [], draft: null, migratedFrom: null, lastBackup: null
     };
   }
 
   function load() {
     try {
       const raw = localStorage.getItem(KEY);
-      if (raw) return { ...defaults(), ...JSON.parse(raw), settings: { ...defaults().settings, ...JSON.parse(raw).settings } };
+      if (raw) { const st = { ...defaults(), ...JSON.parse(raw), settings: { ...defaults().settings, ...JSON.parse(raw).settings } }; return upgrade(st); }
       for (const k of OLD_KEYS) {
         const old = localStorage.getItem(k);
-        if (old) { const st = migrateOld(JSON.parse(old)); st.migratedFrom = k; setTimeout(() => toast(`Brought over ${st.sessions.length} sessions and ${Object.keys(st.maxes).length} maxes from your old LiftLog.`, 5000), 600); return st; }
+        if (old) { const st = upgrade(migrateOld(JSON.parse(old))); st.migratedFrom = k; setTimeout(() => toast(`Brought over ${st.sessions.length} sessions and ${Object.keys(st.maxes).length} maxes from your old LiftLog.`, 5000), 600); return st; }
       }
     } catch (e) { console.error(e); }
     return defaults();
+  }
+  // v13: discus-first. Lifts follow the coach on Mon/Wed/Fri; throws get their own weekly plan.
+  function upgrade(st) {
+    if ((st.version || 12) < 13) {
+      st.week = ["", "bi-coach-lift", "", "bi-coach-lift", "", "bi-coach-lift", ""];
+      st.throwWeek = defaults().throwWeek; st.throwSchedule = st.throwSchedule || {};
+      st.settings.events = ["discus"]; st.settings.mainEvent = "discus";
+      st.settings.implements = { discus: "2 kg", ...(st.settings.implements || {}) };
+      st.version = 13; setTimeout(() => toast("New discus plan set: lifts Mon/Wed/Fri, throws Tue/Thu + light Mon + optional Sat.", 5000), 800);
+    }
+    return st;
   }
   let saveTimer = null;
   function save(now = false) {
@@ -142,7 +154,24 @@
   }
   function allWorkouts() {
     const custom = S.custom.workouts;
-    return [...custom, ...D.workouts.filter(w => !custom.some(c => c.id === w.id) && !S.hidden.includes(w.id))];
+    return [...custom, ...builtInPlans(), ...D.workouts.filter(w => !custom.some(c => c.id === w.id) && !S.hidden.includes(w.id))];
+  }
+  // Implement weight helpers: "2 kg" → heavier/lighter by a quarter kilo (or 1 lb).
+  function implParts(str) { const m = String(str || "").match(/([\d.]+)\s*(kg|lb)?/i); return m ? { n: num(m[1]), u: (m[2] || "kg").toLowerCase() } : { n: 2, u: "kg" }; }
+  function implShift(str, dir) { const p = implParts(str), d = p.u === "kg" ? .25 : 1; return `${Math.round((p.n + dir * d) * 100) / 100} ${p.u}`; }
+  // Discus plans that follow the season and your implement weight.
+  function builtInPlans() {
+    const comp = (S.settings.implements || {}).discus || "2 kg", heavy = implShift(comp, 1), light = implShift(comp, -1), season = typeof currentSeason === "function" ? currentSeason() : "indoor";
+    const B = (name, min, max, cue, weight = comp) => ({ name, implement: "Discus", min, max, cue, weight });
+    const main = season === "outdoor"
+      ? { blocks: [B("Drills: South Africans / half turns", 6, 8, "Rhythm into the middle."), B("Standing throws", 4, 6, "Long arm, finish through the sector."), B(`Full throws (${comp})`, 20, 26, "Competition rhythm. Every throw like a meet throw."), B(`Speed throws (${light})`, 4, 6, "Lighter disc: fast hips, same positions.", light)], desc: "Outdoor main day: mostly competition-weight full throws with a few light ones for speed. About 30 total." }
+      : { blocks: [B("Drills: South Africans / half turns", 8, 10, "Rhythm into the middle."), B("Standing throws", 6, 8, "Build from 70% to 90%."), B(`Full throws, heavy (${heavy})`, 8, 10, "Heavy disc builds strength in your positions. Stay patient.", heavy), B(`Full throws (${comp})`, 10, 14, "Competition weight."), B(`Full throws, light (${light})`, 8, 10, "Light disc trains speed. Don't let positions break down.", light)], desc: "Main day: heavy, competition and light discs, 30–40 full throws plus drills. Heavy and light implements are for indoor/off-season; they taper toward competition weight before outdoor." };
+    return [
+      { id: "bi-discus-main", builtIn: true, type: "throws", category: "Throws", name: "Discus main day", implement: "Discus", duration: 75, description: main.desc, blocks: main.blocks },
+      { id: "bi-discus-light", builtIn: true, type: "throws", category: "Throws", name: "Discus light technical", implement: "Discus", duration: 30, description: "15–20 easy throws at 70–80% effort. Do it before you lift.", blocks: [B("Standing throws", 6, 8, "Smooth, 70–80%."), B("South Africans", 4, 6, "One cue only."), B(`Full throws, easy (${comp})`, 4, 6, "Easy rhythm. Stop while it feels good.")] },
+      { id: "bi-discus-medium", builtIn: true, type: "throws", category: "Throws", name: "Discus medium (optional)", implement: "Discus", duration: 45, description: "Optional Saturday: drills and 10–15 full throws, or skip throwing and watch video.", blocks: [B("Drills: wheels / South Africans", 8, 10, "Feel the positions."), B(`Full throws (${comp})`, 10, 15, "Medium effort, technique first.")] },
+      { id: "bi-coach-lift", builtIn: true, type: "lift", coach: true, category: "Coach", name: "Coach's lift", duration: 60, description: "Your coach's program for today. Import the coach PDF, or start it and add exercises as you go.", items: [] }
+    ];
   }
   const workoutById = id => allWorkouts().find(w => w.id === id) || null;
 
@@ -247,6 +276,20 @@
     const id = S.week[pd(date).getDay()];
     return id ? workoutById(id) : null;
   }
+  function throwsFor(date) {
+    const ov = S.throwSchedule || {};
+    if (Object.prototype.hasOwnProperty.call(ov, date)) return ov[date] ? workoutById(ov[date]) : null;
+    const id = (S.throwWeek || [])[pd(date).getDay()];
+    return id ? workoutById(id) : null;
+  }
+  // Was there a hard lower-body lift the day before? (Throws after heavy legs tend to be flat.)
+  function heavyLiftBefore(date) {
+    const y = addDays(date, -1);
+    const logged = S.sessions.filter(s => s.date === y && s.type === "lift");
+    if (logged.some(s => (s.exercises || []).some(x => /squat|deadlift|clean|snatch|lunge|leg press/i.test(x.name) && x.sets.some(t => t.done)))) return "logged";
+    const sch = scheduledFor(y);
+    return sch && sch.type === "lift" ? "scheduled" : "";
+  }
   const sessionsOn = date => S.sessions.filter(s => s.date === date);
 
   /* ---------- prescription engine ---------- */
@@ -296,31 +339,46 @@
   }
 
   function buildSession(w, date = today()) {
-    const ph = w.type === "lift" ? phaseFor(date) : null;
+    const ph = w.type === "lift" && !w.coach ? phaseFor(date) : null;
     const rd = todaysReadiness();
     const sess = { id: uid(), workoutId: w.id, name: w.name, type: w.type, date, startedAt: new Date().toISOString(), finishedAt: "", duration: 0, unit: U(), phase: ph ? `${ph.name} (wk ${ph.week})` : "", readiness: rd?.score ?? "", notes: "", bodyWeight: "" };
     if (w.type === "throws") {
       sess.implement = w.implement || ""; sess.markUnit = S.settings.markUnit;
-      sess.blocks = (w.blocks || []).map(b => ({ id: uid(), name: b.name, implement: b.implement || w.implement || "", min: b.min || 4, max: b.max || 8, cue: b.cue || "", attempts: Array.from({ length: b.min || 4 }, () => ({ id: uid(), mark: "", foul: false, done: false })) }));
+      sess.event = eventOf(w.implement || w.name); sess.season = currentSeason();
+      sess.blocks = (w.blocks || []).map(b => ({ id: uid(), name: b.name, kind: blockKind(b.name), weight: b.weight || implFor(eventOf(b.implement || w.implement)), implement: b.implement || w.implement || "", min: b.min || 4, max: b.max || 8, cue: b.cue || "", attempts: Array.from({ length: b.min || 4 }, () => ({ id: uid(), mark: "", foul: false, done: false })) }));
       return sess;
     }
     const labels = letterLabels(w.items || []);
-    sess.exercises = (w.items || []).map((it, i) => makeExercise(it, labels[i], ph, rd, date));
+    sess.exercises = (w.items || []).map((it, i) => makeExercise(w.coach ? { ...it, coach: true } : it, labels[i], w.coach ? null : ph, rd, date));
+    if (w.coach) sess.phase = "";
     return sess;
   }
   function makeExercise(it, label, ph = phaseFor(), rd = todaysReadiness(), date = today()) {
     const kind = kindOf(it.name, it.reps);
+    if (it.coach) ph = null; // coach programs are already periodized
+    if (Array.isArray(it.scheme) && it.scheme.length) return schemeExercise(it, label, rd, date, kind);
     const nSets = Math.max(1, Math.round((num(it.sets) || 3) * (ph && kind === "load" ? ph.sets : 1)));
     const p = prescribe(it.name, it.reps, { phase: ph, readiness: rd, pct: it.pct, date });
     const tr = String(it.reps || "");
     const sets = [];
-    if (kind === "load" && S.settings.warmupSets && isBarbell(it.name) && p.w && label && /^[A-B]/.test(label)) {
+    if (kind === "load" && !it.coach && S.settings.warmupSets && isBarbell(it.name) && p.w && label && /^[A-B]/.test(label)) {
       warmupRamp(p.w).forEach(s => sets.push({ id: uid(), type: "warmup", tw: s.w, tr: String(s.r), w: s.w, r: "", done: false, effort: "" }));
     }
     for (let i = 0; i < nSets; i++) sets.push({ id: uid(), type: "work", tw: p.w, tr, w: p.w, r: "", done: false, effort: "" });
     const last = lastPerformance(it.name);
     const lastTxt = last ? last.ex.sets.filter(s => s.done && s.type !== "warmup").map(s => kind === "load" && s.w ? `${s.w}×${s.r}` : s.r).slice(0, 6).join(", ") : "";
     return { id: uid(), name: it.name, key: keyOf(it.name), label: label || "", reps: tr, pct: it.pct || "", rest: num(it.rest) || S.settings.rest, notes: it.notes || "", cue: it.cue || "", subs: substitutesFor(it), kind, why: p.why, last: lastTxt, lastDate: last?.session.date || "", sets };
+  }
+  // Coach sheets give one line per set: [{reps, weight, pct}]. Build those sets exactly.
+  function schemeExercise(it, label, rd, date, kind) {
+    const sets = it.scheme.map(sc => {
+      const tr = String(sc.reps ?? it.reps ?? "");
+      const w = num(sc.weight) ? num(sc.weight) : sc.pct ? prescribe(it.name, tr, { phase: null, readiness: rd, pct: sc.pct, date }).w : prescribe(it.name, tr, { phase: null, readiness: rd, date }).w;
+      return { id: uid(), type: "work", tw: w || "", tr, w: w || "", r: "", done: false, effort: "" };
+    });
+    const last = lastPerformance(it.name);
+    const why = it.why || (it.scheme.some(sc => sc.pct) ? `Coach: ${it.scheme.map(sc => sc.pct ? sc.pct + "%" : sc.weight || "").filter(Boolean).join(" / ")}` : "From your coach");
+    return { id: uid(), name: it.name, key: keyOf(it.name), label: label || "", reps: String(it.reps || it.scheme[0]?.reps || ""), pct: "", rest: num(it.rest) || S.settings.rest, notes: it.notes || "", cue: it.cue || "", subs: substitutesFor(it), kind, why, last: last ? last.ex.sets.filter(s => s.done && s.type !== "warmup").map(s => s.w ? `${s.w}×${s.r}` : s.r).slice(0, 6).join(", ") : "", lastDate: last?.session.date || "", sets };
   }
   function substitutesFor(it) {
     const list = [...(it.subs || []), ...(D.subs[it.name] || [])];
@@ -367,19 +425,20 @@
   function render() {
     exIndex = null;
     document.documentElement.dataset.theme = S.settings.theme;
-    $$("#tabbar button").forEach(b => b.classList.toggle("active", b.dataset.tab === R.tab));
+    $$("#tabbar button").forEach(b => b.classList.toggle("active", b.dataset.tab === R.tab || (b.dataset.tab === "lifts" && ["today", "workouts"].includes(R.tab))));
     const v = $("#view");
-    ({ today: renderToday, calendar: renderCalendar, workouts: renderWorkouts, progress: renderProgress, history: renderProfile })[R.tab](v);
+    ({ throws: renderThrows, calendar: renderCalendar, lifts: renderToday, today: renderToday, workouts: renderWorkouts, progress: renderProgress, history: renderProfile })[R.tab](v);
   }
 
   /* ---------- TODAY ---------- */
   function workoutPreview(w, date = today()) {
     if (!w) return "";
     if (w.type === "throws") return `<ul class="preview">${w.blocks.map(b => `<li><span>${esc(b.name)}</span><b>${b.min}–${b.max} throws</b></li>`).join("")}</ul>`;
-    const ph = phaseFor(date), rd = date === today() ? todaysReadiness() : null;
+    const ph = w.coach ? null : phaseFor(date), rd = date === today() ? todaysReadiness() : null;
+    if (!w.items.length) return `<p class="muted small">${esc(w.description || "No exercises yet.")}</p>`;
     const labels = letterLabels(w.items);
     return `<ul class="preview">${w.items.map((it, i) => {
-      const p = prescribe(it.name, it.reps, { phase: ph, readiness: rd, pct: it.pct, date });
+      const p = Array.isArray(it.scheme) && it.scheme.length ? { w: num(it.scheme[0].weight) || "" } : prescribe(it.name, it.reps, { phase: ph, readiness: rd, pct: it.pct, date });
       const sets = kindOf(it.name, it.reps) === "load" && ph ? Math.max(1, Math.round(it.sets * ph.sets)) : it.sets;
       return `<li><span><i class="lbl">${labels[i]}</i>${esc(it.name)}</span><b>${sets}×${esc(it.reps)}${p.w ? ` · ${p.w}` : ""}</b></li>`;
     }).join("")}</ul>`;
@@ -387,7 +446,7 @@
 
   function renderToday(v) {
     const d = today(), w = scheduledFor(d), done = sessionsOn(d), ph = phaseFor(d), rd = todaysReadiness();
-    setTop(fmtDate(d, { weekday: "long", month: "long", day: "numeric" }).toUpperCase(), S.settings.name ? `Let's work, ${S.settings.name}` : "Today");
+    setTop(fmtDate(d, { weekday: "long", month: "long", day: "numeric" }).toUpperCase(), "Lifting");
     let html = "";
     if (S.draft) {
       html += `<div class="card draft"><div><div class="eyebrow">IN PROGRESS</div><h3>${esc(S.draft.name)}</h3><p class="muted">${completedSets(S.draft)} sets logged · started ${new Date(S.draft.startedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</p></div><button class="btn primary" data-act="resume">Resume</button></div>`;
@@ -405,7 +464,6 @@
       html += `<div class="card hero"><div class="eyebrow">REST DAY</div><h2>Nothing scheduled</h2><p class="muted">Recover, or pick something to do.</p><div class="row gap"><button class="btn primary grow" data-act="day" data-date="${d}">Pick a workout</button><button class="btn ghost" data-act="start-empty">Empty workout</button></div></div>`;
     }
     done.forEach(s => html += sessionCard(s));
-    html += miniCalendar(R.homeMonth || d.slice(0, 7));
     html += musclesCard(R.musDays || 7);
     // Recent PRs
     const prs = recentPRs(5);
@@ -447,45 +505,56 @@
     const m = R.calMonth || today().slice(0, 7);
     R.calMonth = m;
     const first = pd(m + "-01"), start = addDays(m + "-01", -first.getDay());
-    setTop("SCHEDULE", first.toLocaleDateString(undefined, { month: "long", year: "numeric" }));
+    setTop("YOUR PLAN", first.toLocaleDateString(undefined, { month: "long", year: "numeric" }));
     let cells = "";
     for (let i = 0; i < 42; i++) {
-      const d = addDays(start, i), w = scheduledFor(d), did = sessionsOn(d), out = d.slice(0, 7) !== m;
-      const ph = phaseFor(d);
-      const past = d < today();
-      cells += `<button class="cell ${out ? "out" : ""} ${d === today() ? "today" : ""} ${ph && ph.name === "Deload" ? "deload" : ""}" data-act="day" data-date="${d}"><b>${pd(d).getDate()}</b>${did.length ? `<i class="dot done"></i>` : w ? `<i class="dot ${past ? "missed" : w.type}"></i>` : "<i></i>"}<small>${did.length ? esc(shortName(workoutById(did[0].workoutId) || did[0])) : w && !past ? esc(shortName(w)) : ""}</small></button>`;
+      const d = addDays(start, i), out = d.slice(0, 7) !== m, past = d < today();
+      cells += `<button class="cell ${out ? "out" : ""} ${d === today() ? "today" : ""}" data-act="day" data-date="${d}"><b>${pd(d).getDate()}</b><span class="dots">${dayDots(d, past)}</span><small>${esc(dayLabel(d))}</small></button>`;
     }
     const ph = phaseFor(today());
     v.innerHTML = `<div class="row between mb"><button class="btn ghost sm" data-act="cal-move" data-n="-1" aria-label="Previous month">‹</button><button class="btn ghost sm" data-act="cal-today">Jump to today</button><button class="btn ghost sm" data-act="cal-move" data-n="1" aria-label="Next month">›</button></div>
       <div class="cal"><div class="cal-head">${DAY.map(x => `<span>${x[0]}</span>`).join("")}</div><div class="cal-grid">${cells}</div></div>
-      <div class="legend"><span><i class="dot lift"></i>Lift</span><span><i class="dot throws"></i>Throws</span><span><i class="dot done"></i>Done</span><span><i class="dot missed"></i>Missed</span>${S.settings.periodize ? `<span><i class="sq deload"></i>Deload week</span>` : ""}</div>
+      <div class="legend"><span><i class="dot throws"></i>Throws</span><span><i class="dot lift"></i>Lift</span><span><i class="dot done"></i>Done</span><span><i class="dot missed"></i>Missed</span></div>
       <h4 class="section">Weekly plan</h4>
-      <div class="card list">${DAYLONG.map((n, i) => { const w = workoutById(S.week[i]); return `<button class="li" data-act="week-day" data-i="${i}"><div><b>${n}</b><div class="muted small">${w ? esc(w.name) : "Rest"}</div></div><span class="chev">›</span></button>`; }).join("")}</div>
+      <div class="card list">${DAYLONG.map((n, i) => { const t = workoutById((S.throwWeek || [])[i]), l = workoutById(S.week[i]); const d = addDays(weekStart(today()), i); const warn = t && /main/i.test(t.name) && workoutById(S.week[(i + 6) % 7])?.type === "lift"; return `<div class="li plan-row"><b class="plan-day">${n.slice(0, 3)}</b><button class="plan-slot throws ${t ? "" : "empty"}" data-act="throw-week-day" data-i="${i}">${t ? esc(t.name.replace("Discus ", "")) : "No throws"}</button><button class="plan-slot lift ${l ? "" : "empty"}" data-act="week-day" data-i="${i}">${l ? esc(l.name) : "No lift"}</button></div>`; }).join("")}</div>
+      <p class="muted small">Recommended: main throws Tue/Thu (30–40 full throws), light technical Mon before lifting, optional Sat. No throwing Wed/Sun. <button class="linkbtn" data-act="reset-throw-plan">Reset to this plan</button></p>
+      <button class="btn ghost full" data-act="coach-import">Import coach PDF</button>
       <h4 class="section">Training block</h4>
       <div class="card"><div class="row between"><div><b>${S.settings.periodize ? `Week ${ph.week} of ${ph.of} · ${ph.name}` : "Periodization off"}</b><p class="muted small">${S.settings.periodize ? `A ${S.block.length}-week wave: Base 95% → Build 100% → Peak 104% → Deload 85%. Started ${fmtDate(S.block.start)}.` : "Every week uses the same loads."}</p></div></div>
       <div class="row gap mt"><button class="btn ghost grow" data-act="block-restart">Start new block this week</button><button class="btn ghost" data-act="toggle-periodize">${S.settings.periodize ? "Turn off" : "Turn on"}</button></div></div>`;
   }
+  function dayDots(d, past) {
+    const did = sessionsOn(d), t = throwsFor(d), l = scheduledFor(d);
+    const dot = (type) => { const doneIt = did.some(s => s.type === type); const plan = type === "throws" ? t : l; if (doneIt) return `<i class="dot done ${type}-done"></i>`; if (plan) return `<i class="dot ${past ? "missed" : type}"></i>`; return ""; };
+    const extra = did.filter(s => !(s.type === "throws" ? t : l)).length ? "" : "";
+    return (dot("throws") + dot("lift") + extra) || "<i></i>";
+  }
+  function dayLabel(d) {
+    const t = throwsFor(d), l = scheduledFor(d);
+    const tl = t ? (/main/i.test(t.name) ? "Main" : /light/i.test(t.name) ? "Light" : /medium/i.test(t.name) ? "Opt" : "Throw") : "";
+    return [tl, l ? "Lift" : ""].filter(Boolean).join(" + ");
+  }
   function openDay(date) {
-    const w = scheduledFor(date), did = sessionsOn(date), override = Object.prototype.hasOwnProperty.call(S.schedule, date);
-    const ph = phaseFor(date);
-    openSheet(`<div class="eyebrow">${fmtDate(date, { weekday: "long", month: "long", day: "numeric" }).toUpperCase()}${ph ? ` · WEEK ${ph.week} ${ph.name.toUpperCase()}` : ""}</div>
-      <h3>${w ? esc(w.name) : "Rest day"}</h3>${override ? `<p class="muted small">Changed from your weekly plan.</p>` : ""}
+    const t = throwsFor(date), l = scheduledFor(date), did = sessionsOn(date), canLog = date <= today();
+    const tOv = Object.prototype.hasOwnProperty.call(S.throwSchedule || {}, date), lOv = Object.prototype.hasOwnProperty.call(S.schedule, date);
+    const notes = t ? throwDayNotes(date, t) : [];
+    const block = (w, kind, ov) => `<div class="day-block ${kind}"><div class="row between"><div><div class="eyebrow">${kind === "throws" ? "THROWS" : "LIFT"}${ov ? " · CHANGED" : ""}</div><b>${w ? esc(w.name) : kind === "throws" ? "No throws" : "No lift"}</b></div></div>
       ${w ? workoutPreview(w, date) : ""}
-      ${did.map(sessionCard).join("")}
-      <div class="stack mt">${w && date <= today() ? `<button class="btn primary" data-act="start" data-id="${w.id}" data-date="${date}">Start ${date === today() ? "" : "(log for this day)"}</button>` : ""}
-      <button class="btn ghost" data-act="pick-for-day" data-date="${date}">${w ? "Swap workout" : "Schedule a workout"}</button>
-      ${w ? `<button class="btn ghost" data-act="set-rest" data-date="${date}">Make it a rest day</button>` : ""}
-      ${override ? `<button class="btn ghost" data-act="reset-day" data-date="${date}">Back to weekly plan</button>` : ""}
-      ${date <= today() ? `<button class="btn ghost" data-act="start-empty" data-date="${date}">Log an empty workout</button>` : ""}</div>`);
+      <div class="row gap wrap">${w && canLog ? `<button class="btn primary sm" data-act="start" data-id="${w.id}" data-date="${date}">${ICONS.play}Start</button>` : ""}<button class="btn ghost sm" data-act="pick-for-day" data-date="${date}" data-kind="${kind}">${w ? "Swap" : "Add"}</button>${w ? `<button class="btn ghost sm" data-act="set-rest" data-date="${date}" data-kind="${kind}">Remove</button>` : ""}${ov ? `<button class="btn ghost sm" data-act="reset-day" data-date="${date}" data-kind="${kind}">Undo change</button>` : ""}</div></div>`;
+    openSheet(`<div class="eyebrow">${fmtDate(date, { weekday: "long", month: "long", day: "numeric" }).toUpperCase()}</div><h3>${dayLabel(date) || "Rest day"}</h3>
+      ${notes.map(x => `<div class="tip-card warn">${esc(x)}</div>`).join("")}
+      ${block(t, "throws", tOv)}${block(l, "lift", lOv)}
+      ${did.length ? `<h4 class="section">Logged</h4>${did.map(sessionCard).join("")}` : ""}
+      ${canLog ? `<button class="btn ghost full mt" data-act="start-empty" data-date="${date}">Log an empty lift</button>` : ""}`);
   }
   function openWorkoutPicker(onPick, title = "Choose a workout", allowRest = false) {
-    R.picker = { onPick, q: "", cat: "All", allowRest, title };
+    R.picker = { onPick, q: "", cat: "All", allowRest, title, type: R.pickType || "" }; R.pickType = "";
     renderPicker();
   }
   function renderPicker() {
     const p = R.picker; if (!p) return;
-    const cats = ["All", ...new Set(allWorkouts().map(w => w.category))];
-    const list = allWorkouts().filter(w => (p.cat === "All" || w.category === p.cat) && (!p.q || keyOf(w.name + " " + w.description).includes(keyOf(p.q))));
+    const cats = ["All", ...new Set(allWorkouts().filter(w => !p.type || w.type === p.type).map(w => w.category))];
+    const list = allWorkouts().filter(w => (!p.type || w.type === p.type) && (p.cat === "All" || w.category === p.cat) && (!p.q || keyOf(w.name + " " + w.description).includes(keyOf(p.q))));
     const body = `<h3>${esc(p.title)}</h3><input class="search" id="pickQ" placeholder="Search workouts" value="${esc(p.q)}"><div class="chips">${cats.map(c => `<button class="chip ${c === p.cat ? "on" : ""}" data-act="pick-cat" data-cat="${esc(c)}">${esc(c)}</button>`).join("")}</div>
       <div class="list" id="pickList">${p.allowRest ? `<button class="li" data-act="pick-w" data-id=""><b>Rest</b></button>` : ""}${list.map(w => `<button class="li" data-act="pick-w" data-id="${w.id}"><div><b>${esc(w.name)}</b><div class="muted small">${esc(w.category)} · ${w.duration || 60} min${w.type === "throws" ? " · throws" : ""}</div></div></button>`).join("")}</div>`;
     if ($("#pickQ")) { $("#pickList").outerHTML = `<div class="list" id="pickList">${body.split('id="pickList">')[1]}`; $$(".chip", $("#sheetContent")).forEach(c => c.classList.toggle("on", c.dataset.cat === p.cat)); }
@@ -671,15 +740,6 @@
       <div class="row gap-s ex-foot"><button class="btn ghost sm" data-act="add-set" data-ex="${x.id}">+ Set</button><button class="btn ghost sm" data-act="rm-set" data-ex="${x.id}">− Set</button>${max ? `<span class="muted small grow right">Max ${fmtNum(max.value)} ${U()}</span>` : ""}</div>
     </article>`;
   }
-  function renderThrowBlocks(s) {
-    return s.blocks.map(b => {
-      const marks = b.attempts.filter(a => a.done && !a.foul).map(a => num(a.mark)).filter(Boolean);
-      return `<article class="ex" data-block="${b.id}"><div class="ex-head"><div><b>${esc(b.name)}</b><div class="muted small">${esc(b.implement)} · ${b.min}–${b.max} throws${marks.length ? ` · best ${Math.max(...marks)} ${esc(s.markUnit)}` : ""}</div></div><button class="icon-btn" data-act="block-menu" data-block="${b.id}">⋯</button></div>
-        ${b.cue ? `<p class="cue">${esc(b.cue)}</p>` : ""}
-        <div class="throws">${b.attempts.map((a, i) => `<div class="set ${a.done ? "done" : ""}" data-att="${a.id}"><span class="sn">${i + 1}</span><input type="number" inputmode="decimal" step="any" data-af="mark" value="${esc(a.mark)}" placeholder="${esc(s.markUnit)}"><button class="foul ${a.foul ? "on" : ""}" data-act="foul" data-block="${b.id}" data-att="${a.id}">Foul</button><button class="check ${a.done ? "on" : ""}" data-act="att-done" data-block="${b.id}" data-att="${a.id}">✓</button></div>`).join("")}</div>
-        <div class="row gap-s ex-foot"><button class="btn ghost sm" data-act="add-att" data-block="${b.id}" ${b.attempts.length >= Math.max(b.max, 12) ? "disabled" : ""}>+ Throw</button><button class="btn ghost sm" data-act="rm-att" data-block="${b.id}">− Throw</button></div></article>`;
-    }).join("");
-  }
   const findEx = id => S.draft?.exercises?.find(x => x.id === id);
   const findBlock = id => S.draft?.blocks?.find(b => b.id === id);
 
@@ -777,19 +837,19 @@
     render(); showSummary(s);
   }
   function throwPRs(s) {
-    const out = [];
-    const best = {};
-    S.sessions.filter(x => x.type === "throws" && x.markUnit === s.markUnit).forEach(x => (x.blocks || []).forEach(b => b.attempts.forEach(a => { if (a.done && !a.foul && num(a.mark)) best[keyOf(b.implement)] = Math.max(best[keyOf(b.implement)] || 0, num(a.mark)); })));
-    const now = {};
-    s.blocks.forEach(b => b.attempts.forEach(a => { if (a.done && !a.foul && num(a.mark)) now[keyOf(b.implement)] = Math.max(now[keyOf(b.implement)] || 0, num(a.mark)); }));
-    Object.entries(now).forEach(([k, v]) => { if (best[k] && v > best[k]) out.push({ name: k.replace(/\b\w/g, c => c.toUpperCase()), from: best[k], to: v, set: `${v} ${s.markUnit}` }); });
-    return out;
+    const ev = sessionEvent(s); if (!ev) return [];
+    const prev = eventStats(ev).pr;
+    const compW = keyOf(implFor(ev)).replace(/\s/g, "");
+    const full = s.blocks.filter(b => (b.kind || blockKind(b.name)) === "full" && (!b.weight || keyOf(b.weight).replace(/\s/g, "") === compW)).flatMap(b => blockMarks(b, s));
+    const best = full.length ? Math.max(...full) : 0;
+    return prev && best > prev.mark ? [{ name: evByKey(ev).name, from: prev.mark, to: best, set: `${fmtMark(best)} ${S.settings.markUnit}` }] : [];
   }
   function showSummary(s) {
     const prs = s.prs || [];
-    openSheet(`<div class="summary"><div class="big-emoji">${prs.length ? "🏆" : "💪"}</div><h3>${prs.length ? `${prs.length} new PR${prs.length > 1 ? "s" : ""}!` : "Workout saved"}</h3><p class="muted">${esc(s.name)} · ${fmtDur(s.duration)}</p>
+    openSheet(`<div class="summary"><div class="big-emoji">${prs.length ? "🏆" : "💪"}</div><h3>${prs.length ? `${prs.length} new PR${prs.length > 1 ? "s" : ""}!` : (s.type === "throws" ? "Practice saved" : "Workout saved")}</h3><p class="muted">${esc(s.name)} · ${fmtDur(s.duration)}</p>
       <div class="stats"><div><b>${completedSets(s)}</b><span>${s.type === "throws" ? "Throws" : "Sets"}</span></div>${s.type === "lift" ? `<div><b>${fmtNum(volume(s))}</b><span>${U()} volume</span></div>` : `<div><b>${bestMark(s) || "—"}</b><span>Best ${esc(s.markUnit)}</span></div>`}<div><b>${fmtDur(s.duration)}</b><span>Time</span></div></div>
-      ${prs.length ? `<div class="list">${prs.map(p => `<div class="li"><div><b>${esc(p.name)}</b><div class="muted small">${esc(p.set)}</div></div><span class="pill good">${fmtNum(p.from)} → ${fmtNum(p.to)}</span></div>`).join("")}</div>${s.type === "lift" && S.settings.autoMax ? `<p class="muted small">Your maxes were raised, so next week's weights go up automatically.</p>` : ""}` : ""}
+      ${prs.length ? `<div class="list">${prs.map(p => `<div class="li"><div><b>${esc(p.name)}</b><div class="muted small">${esc(p.set)}</div></div><span class="pill good">${s.type === "throws" ? `${fmtMark(p.from)} → ${fmtMark(p.to)}` : `${fmtNum(p.from)} → ${fmtNum(p.to)}`}</span></div>`).join("")}</div>${s.type === "lift" && S.settings.autoMax ? `<p class="muted small">Your maxes were raised, so next week's weights go up automatically.</p>` : ""}` : ""}
+      ${s.type === "throws" ? `<div class="insights">${practiceInsights(s).map(t => `<p>• ${esc(t)}</p>`).join("")}</div>` : ""}
       <div class="stack mt"><button class="btn primary" data-act="guide-pick" data-kind="cooldown">Start a cooldown</button><button class="btn ghost" data-act="close">Done</button></div></div>`);
   }
   function collectInputs() {
@@ -827,12 +887,12 @@
     const maxes = Object.values(S.maxes).sort((a, b) => toUnit(b.value, b.unit) - toUnit(a.value, a.unit));
     const weeks = weeklyVolume(12);
     const lift4 = S.sessions.filter(s => daysBetween(s.date, today()) < 28);
-    const throwsBest = throwBests();
     v.innerHTML = `<div class="stats tiles"><div><b>${lift4.length}</b><span>Sessions · 4 wk</span></div><div><b>${streakWeeks()}</b><span>Week streak</span></div><div><b>${recentPRs(999).filter(p => daysBetween(p.date, today()) < 28).length}</b><span>PRs · 4 wk</span></div></div>
+      <h4 class="section">Discus</h4>${(S.settings.events || ["discus"]).map(k => { const st = eventStats(k); return `<button class="card ev-card" data-act="event" data-ev="${k}"><div class="row between"><b>${evByKey(k).name}</b>${sparkline(st.series.map(p => p.value))}</div><div class="ev-nums"><div><span>PR</span><b>${st.pr ? fmtMark(st.pr.mark) : "—"}</b></div><div><span>SB</span><b>${st.sb ? fmtMark(st.sb.mark) : "—"}</b></div><div><span>Standing</span><b>${st.standPr ? fmtMark(st.standPr.mark) : "—"}</b></div></div><small class="muted">${S.settings.markUnit} · tap for chart and history</small></button>`; }).join("")}
       <h4 class="section row between"><span>Max board</span><button class="btn ghost sm" data-act="add-max">+ Add max</button></h4>
       ${maxes.length ? `<div class="card list">${maxes.map(m => { const s = liftSeries(m.name); const prev = (m.history || []).length > 1 ? toUnit(m.history[m.history.length - 2].value, m.history[m.history.length - 2].unit || m.unit) : null; const cur = toUnit(m.value, m.unit); return `<button class="li" data-act="ex-history" data-name="${esc(m.name)}"><div><b>${esc(m.name)}</b><div class="muted small">${m.source === "tested" ? "Tested" : "Estimated"} · ${fmtDate(m.date, { month: "short", day: "numeric", year: "numeric" })}</div></div><div class="right">${sparkline(s.map(p => p.value))}<b class="maxval">${fmtNum(cur)}</b>${prev && cur > prev ? `<div class="goodtxt small">+${fmtNum(cur - prev)}</div>` : ""}</div></button>`; }).join("")}</div>` : empty("No maxes yet", "Add a max, or finish a workout and LiftLog will estimate them from your sets.")}
       <h4 class="section">Weekly volume (${U()})</h4><div class="card">${barChart(weeks)}</div>
-      ${throwsBest.length ? `<h4 class="section">Throws bests</h4><div class="card list">${throwsBest.map(t => `<button class="li" data-act="throw-history" data-impl="${esc(t.impl)}"><div><b>${esc(t.impl)}</b><div class="muted small">${fmtDate(t.date)}</div></div><b class="maxval">${t.mark} ${esc(t.unit)}</b></button>`).join("")}</div>` : ""}
+
       <h4 class="section row between"><span>Goals</span><button class="btn ghost sm" data-act="goal-edit">+ Goal</button></h4>
       ${S.goals.length ? `<div class="card list">${S.goals.map(g => { const pct = num(g.target) ? clamp(num(g.current) / num(g.target) * 100, 0, 100) : 0; return `<button class="li" data-act="goal-edit" data-id="${g.id}"><div class="grow"><b>${g.done ? "✓ " : ""}${esc(g.title)}</b><div class="muted small">${esc(g.current)} / ${esc(g.target)} ${esc(g.unit)}${g.deadline ? ` · by ${fmtDate(g.deadline)}` : ""}</div><div class="minibar"><i style="width:${pct}%"></i></div></div></button>`; }).join("")}</div>` : `<p class="muted small">Set a target like “Bench 315” or “Discus 150 ft”.</p>`}
       <h4 class="section">Rep-max chart</h4><div class="card"><p class="muted small">How LiftLog turns a max into working weights.</p><div class="pcts">${[1, 2, 3, 4, 5, 6, 8, 10, 12].map(r => `<div><b>${r}</b><span>${Math.round(pctFor(r) * 100)}%</span></div>`).join("")}</div></div>`;
@@ -972,13 +1032,12 @@
     let cells = "";
     for (let i = 0; i < 42; i++) {
       const d = addDays(start, i); if (i >= 35 && d.slice(0, 7) !== m) break;
-      const w = scheduledFor(d), did = sessionsOn(d).length, out = d.slice(0, 7) !== m;
-      const dot = did ? "done" : w && d >= today() ? w.type : w ? "missed" : "";
-      cells += `<button class="mc ${out ? "out" : ""} ${d === today() ? "today" : ""}" data-act="day" data-date="${d}"><span>${pd(d).getDate()}</span>${dot ? `<i class="dot ${dot}"></i>` : "<i></i>"}</button>`;
+      const out = d.slice(0, 7) !== m;
+      cells += `<button class="mc ${out ? "out" : ""} ${d === today() ? "today" : ""}" data-act="day" data-date="${d}"><span>${pd(d).getDate()}</span><span class="dots">${dayDots(d, d < today())}</span></button>`;
     }
     return `<div class="card mini-cal"><div class="row between"><button class="icon-btn" data-act="home-month" data-n="-1" aria-label="Previous month">‹</button><b>${first.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</b><button class="icon-btn" data-act="home-month" data-n="1" aria-label="Next month">›</button></div>
       <div class="mc-head">${DAY.map(x => `<span>${x.toUpperCase()}</span>`).join("")}</div><div class="mc-grid">${cells}</div>
-      <div class="legend"><span><i class="dot done"></i>Done</span><span><i class="dot lift"></i>Lift</span><span><i class="dot throws"></i>Throws</span><span><i class="dot missed"></i>Missed</span></div></div>`;
+      <div class="legend"><span><i class="dot throws"></i>Throws</span><span><i class="dot lift"></i>Lift</span><span><i class="dot done"></i>Done</span><span><i class="dot missed"></i>Missed</span></div></div>`;
   }
 
   /* ---------- PROFILE ---------- */
@@ -1011,6 +1070,319 @@
     v.innerHTML = html;
   }
 
+  /* ---------- THROWS: events, marks, PRs ---------- */
+  const EVENTS = [
+    { key: "discus", name: "Discus", re: /discus/i, def: "2 kg", ratio: [1.12, 1.3] },
+    { key: "shot", name: "Shot Put", re: /shot/i, def: "16 lb", ratio: [1.08, 1.2] },
+    { key: "hammer", name: "Hammer", re: /hammer/i, def: "16 lb", ratio: [1.4, 1.9] },
+    { key: "weight", name: "Weight Throw", re: /weight/i, def: "35 lb", ratio: [1.4, 1.9] }
+  ];
+  const evByKey = k => EVENTS.find(e => e.key === k);
+  const eventOf = str => (EVENTS.find(e => e.re.test(String(str || ""))) || {}).key || "";
+  const implFor = k => (S.settings.implements || {})[k] || evByKey(k)?.def || "";
+  function blockKind(name) {
+    const n = keyOf(name);
+    if (/full|competition/.test(n) && !/non-reverse/.test(n)) return "full";
+    if (/stand|power position|power throw/.test(n)) return "stand";
+    return "drill";
+  }
+  const KIND_LABEL = { full: "Full", stand: "Standing", drill: "Drill / partial" };
+  const toMarkUnit = (v, from) => { v = num(v); const to = S.settings.markUnit; if (!v || !from || from === to) return v; return from === "m" ? v * 3.28084 : v / 3.28084; };
+  const fmtMark = v => { v = num(v); if (!v) return "—"; return (Math.round(v * 100) / 100).toString(); };
+  // Season: indoor (Dec–Feb), outdoor (Mar–Jun), off-season otherwise, unless set in Settings.
+  function currentSeason() {
+    if (S.settings.season && S.settings.season !== "auto") return S.settings.season;
+    const m = pd(today()).getMonth() + 1;
+    return m === 12 || m <= 2 ? "indoor" : m <= 6 ? "outdoor" : "offseason";
+  }
+  const SEASON_LABEL = { indoor: "Indoor season", outdoor: "Outdoor season", offseason: "Off-season" };
+  function seasonStart() {
+    if (S.settings.seasonStart) return S.settings.seasonStart;
+    const d = pd(today()), m = d.getMonth() + 1, y = d.getFullYear(), s = currentSeason();
+    if (s === "indoor") return m === 12 ? `${y}-12-01` : `${y - 1}-12-01`;
+    if (s === "outdoor") return `${y}-03-01`;
+    return m >= 7 ? `${y}-07-01` : `${y - 1}-07-01`;
+  }
+  function seasonNote() {
+    const s = currentSeason();
+    if (s === "indoor") return "Indoor season: technique and volume. Marks are optional (net or cage throws still count).";
+    if (s === "outdoor") return "Outdoor season: quality full throws and meet rhythm. Log meets to track your competition marks.";
+    return "Off-season: build volume and new technique. Distance comes later.";
+  }
+  // Every clean mark for an event, from practice blocks and meets, in the display unit.
+  function marksFor(ev) {
+    const out = [];
+    S.sessions.filter(s => s.type === "throws").forEach(s => (s.blocks || []).forEach(b => {
+      if (eventOf(b.implement || s.implement || s.name) !== ev) return;
+      const kind = b.kind || blockKind(b.name);
+      b.attempts.forEach(a => { if (a.done && !a.foul && num(a.mark)) out.push({ mark: toMarkUnit(a.mark, s.markUnit), date: s.date, kind, comp: false, weight: b.weight || "", sid: s.id, quality: a.q || "" }); });
+    }));
+    (S.meets || []).filter(m => m.event === ev).forEach(m => (m.attempts || []).forEach(a => { if (!a.foul && num(a.mark)) out.push({ mark: toMarkUnit(a.mark, m.markUnit), date: m.date, kind: "full", comp: true, weight: m.weight || "", mid: m.id }); }));
+    return out;
+  }
+  function eventStats(ev) {
+    // PRs and season bests only count the competition implement; heavy and light disc marks are tracked separately.
+    const compW = keyOf(implFor(ev)).replace(/\s/g, ""), isComp = m => !m.weight || keyOf(m.weight).replace(/\s/g, "") === compW;
+    const raw = marksFor(ev), all = raw.filter(isComp), full = all.filter(m => m.kind === "full"), stand = all.filter(m => m.kind === "stand");
+    const byWeight = {}; raw.filter(m => m.kind === "full" && !isComp(m)).forEach(m => { if (!byWeight[m.weight] || m.mark > byWeight[m.weight].mark) byWeight[m.weight] = m; });
+    const best = list => list.reduce((b, m) => (!b || m.mark > b.mark ? m : b), null);
+    const ss = seasonStart();
+    const sessions = {};
+    full.forEach(m => { const k = m.date + (m.comp ? "c" : "p"); if (!sessions[k] || m.mark > sessions[k].value) sessions[k] = { date: m.date, value: m.mark, comp: m.comp }; });
+    const series = Object.values(sessions).sort((a, b) => a.date.localeCompare(b.date));
+    const pr = best(full), sb = best(full.filter(m => m.date >= ss)), standPr = best(stand), standSb = best(stand.filter(m => m.date >= ss));
+    const last = series.filter(p => !p.comp).at(-1);
+    return { byWeight, pr, sb, standPr, standSb, compPr: best(full.filter(m => m.comp)), series, last, count: all.length, ratio: pr && standPr ? pr.mark / standPr.mark : 0 };
+  }
+  const throwSessions = ev => S.sessions.filter(s => s.type === "throws" && (!ev || (s.blocks || []).some(b => eventOf(b.implement || s.implement || s.name) === ev)));
+  const sessionEvent = s => eventOf(s.implement) || eventOf((s.blocks || []).map(b => b.implement).join(" ")) || eventOf(s.name);
+
+  /* ---------- THROWS: coach engine ---------- */
+  const CUES = {
+    discus: ["Be patient out of the back and keep the sweep long.", "Land balanced in the middle before turning the right side.", "Long arm, late release. Let the hips lead.", "Finish through the sector, not around it.", "Keep the left side long and stable through delivery."],
+    shot: ["Sweep into the middle without standing up early.", "Separate, block, and finish tall.", "Let the legs start the put before the arm finishes it.", "Stay closed until the left foot lands.", "Punch up through the shot, not out."],
+    hammer: ["Relax the arms and keep the orbit long.", "Patient heel-toe timing before you add speed.", "Build speed across the turns, don't force turn one.", "Keep the low point in front of the right foot.", "Counter with the hips, not the shoulders."],
+    weight: ["Keep the weight long and centered through the entry.", "Stay balanced over your feet before adding speed.", "Finish the orbit before attacking the release.", "Sit and counter; let the weight swing wide.", "Smooth winds set up fast turns."]
+  };
+  const cueOfDay = ev => { const list = CUES[ev] || CUES.discus; return list[(pd(today()).getDate() + ev.length) % list.length]; };
+  const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
+  const sd = a => { const m = avg(a); return a.length > 1 ? Math.sqrt(avg(a.map(x => (x - m) ** 2))) : 0; };
+  function blockMarks(b, s) { return b.attempts.filter(a => a.done && !a.foul && num(a.mark)).map(a => toMarkUnit(a.mark, s.markUnit)); }
+
+  // Live tips during a practice, most important first.
+  function liveTips(s) {
+    const tips = [], ev = sessionEvent(s), st = ev ? eventStats(ev) : null, rd = todaysReadiness();
+    const done = s.blocks.flatMap(b => b.attempts.filter(a => a.done).map(a => ({ ...a, b })));
+    const clean = s.blocks.flatMap(b => blockMarks(b, s).map(m => ({ m, kind: b.kind || blockKind(b.name) })));
+    const fullNow = clean.filter(x => x.kind === "full").map(x => x.m), standNow = clean.filter(x => x.kind === "stand").map(x => x.m);
+    const bestFull = Math.max(0, ...fullNow);
+    if (st?.pr && bestFull > st.pr.mark) tips.push({ tone: "good", text: `New PR: ${fmtMark(bestFull)} ${S.settings.markUnit}! Bank it. A couple more good ones and call the block.` });
+    else if (st?.pr && bestFull >= st.pr.mark * .98) tips.push({ tone: "good", text: `${fmtMark(bestFull)} is within 2% of your PR (${fmtMark(st.pr.mark)}). Same rhythm, don't force it.` });
+    const lastThree = done.slice(-3);
+    if (lastThree.length === 3 && lastThree.every(a => a.foul)) tips.push({ tone: "warn", text: "Three fouls in a row. Take one at 80%, stay back, and finish balanced in the ring." });
+    else if (done.length >= 5 && done.filter(a => a.foul).length / done.length > .35) tips.push({ tone: "warn", text: `Fouling ${Math.round(done.filter(a => a.foul).length / done.length * 100)}% of throws. Slow the entry a touch and hold the finish.` });
+    s.blocks.forEach(b => {
+      const m = blockMarks(b, s);
+      if (m.length >= 6) {
+        const top3 = avg([...m].sort((x, y) => y - x).slice(0, 3)), last3 = avg(m.slice(-3));
+        if (last3 < top3 * .94) tips.push({ tone: "warn", text: `${b.name}: last 3 are ${Math.round((1 - last3 / top3) * 100)}% under your best 3. Fatigue is showing, so finish this block soon.` });
+      }
+      const n = b.attempts.filter(a => a.done).length;
+      if (n >= b.max && b.attempts.some(a => !a.done) === false && s.blocks.indexOf(b) < s.blocks.length - 1 && !b._told) tips.push({ tone: "info", text: `${b.name} hit its ${b.max}-throw cap. Move on to the next block.` });
+    });
+    if (fullNow.length && standNow.length) {
+      const r = Math.max(...fullNow) / Math.max(...standNow), band = evByKey(ev)?.ratio;
+      if (band && r < band[0]) tips.push({ tone: "info", text: `Full throws only add ${Math.round((r - 1) * 100)}% over standing today. The turn isn't adding speed yet; focus on rhythm into the middle.` });
+    }
+    if (rd && rd.score < 55 && done.length >= 12) tips.push({ tone: "warn", text: `Readiness was ${rd.score} today and you're at ${done.length} throws. Keep it short and sharp.` });
+    if (!tips.length) {
+      if (!done.length) tips.push({ tone: "info", text: `Start at 70–80% effort. Cue for today: ${ev ? cueOfDay(ev) : "one cue per block."}` });
+      else tips.push({ tone: "info", text: ev ? `Cue: ${cueOfDay(ev)}` : "Keep one cue per block. Stop when quality drops." });
+    }
+    return tips.slice(0, 2);
+  }
+  // Post-practice insights for the summary and history.
+  function practiceInsights(s) {
+    const ev = sessionEvent(s), unit = S.settings.markUnit, out = [];
+    const clean = s.blocks.flatMap(b => blockMarks(b, s).map(m => ({ m, kind: b.kind || blockKind(b.name) })));
+    const full = clean.filter(x => x.kind === "full").map(x => x.m), stand = clean.filter(x => x.kind === "stand").map(x => x.m);
+    const done = s.blocks.reduce((a, b) => a + b.attempts.filter(x => x.done).length, 0), fouls = s.blocks.reduce((a, b) => a + b.attempts.filter(x => x.done && x.foul).length, 0);
+    if (full.length >= 3) {
+      const cv = sd(full) / avg(full) * 100;
+      out.push(`Full throws: best ${fmtMark(Math.max(...full))}, average ${fmtMark(avg(full))} ${unit}. Spread ${cv.toFixed(1)}% (${cv < 3 ? "very consistent" : cv < 6 ? "fairly consistent" : "lots of variation, so pick one cue and repeat it"}).`);
+    }
+    const prev = throwSessions(ev).filter(x => x.id !== s.id && x.date <= s.date)[0];
+    if (prev && full.length) {
+      const pf = prev.blocks.filter(b => (b.kind || blockKind(b.name)) === "full").flatMap(b => blockMarks(b, prev));
+      if (pf.length) { const diff = Math.max(...full) - Math.max(...pf); out.push(`${diff >= 0 ? "Up" : "Down"} ${fmtMark(Math.abs(diff))} ${unit} on your best full throw from last practice (${fmtDate(prev.date, { month: "short", day: "numeric" })}).`); }
+    }
+    if (full.length && stand.length) { const r = Math.max(...full) / Math.max(...stand); out.push(`Full throws added ${Math.round((r - 1) * 100)}% over standing.${evByKey(ev) && r < evByKey(ev).ratio[0] ? " Below the usual range: rotation isn't transferring yet." : evByKey(ev) && r > evByKey(ev).ratio[1] ? " Great transfer from the turn." : ""}`); }
+    if (done) out.push(`${done} throws${fouls ? `, ${fouls} foul${fouls > 1 ? "s" : ""} (${Math.round(fouls / done * 100)}%)` : ", no fouls"}.`);
+    const wk = throwSessions(ev).filter(x => x.id !== s.id && daysBetween(x.date, s.date) <= 28 && daysBetween(x.date, s.date) > 0);
+    if (wk.length >= 2) { const a = avg(wk.map(completedSets)); if (done > a * 1.4) out.push(`That's a lot more volume than usual (${Math.round(a)} per practice). Go lighter next session.`); }
+    return out;
+  }
+  // The home-screen focus: one sentence from recent history.
+  function coachFocus(ev) {
+    const st = eventStats(ev), list = throwSessions(ev).slice(0, 4);
+    if (!list.length) return `No ${evByKey(ev).name.toLowerCase()} practices logged yet. Log one and the coach starts learning your marks.`;
+    if (st.ratio && st.ratio < evByKey(ev).ratio[0]) return `Your full throws only beat standing by ${Math.round((st.ratio - 1) * 100)}%. Spend more of practice on rhythm into the middle (South Africans, half turns).`;
+    const fouls = list.flatMap(s => s.blocks.flatMap(b => b.attempts.filter(a => a.done))), fr = fouls.length ? fouls.filter(a => a.foul).length / fouls.length : 0;
+    if (fr > .25) return `${Math.round(fr * 100)}% of recent throws were fouls. Prioritize a balanced finish over distance this week.`;
+    const s3 = st.series.filter(p => !p.comp).slice(-3);
+    if (s3.length === 3 && s3[2].value < s3[0].value * .97) return "Practice bests have dipped over your last 3 sessions. Could be fatigue, so consider a lighter, quality-only day.";
+    if (s3.length === 3 && s3[2].value > s3[0].value * 1.02) return "Trending up over your last 3 practices. Keep the same structure.";
+    return cueOfDay(ev);
+  }
+
+  /* ---------- THROWS: home ---------- */
+  function renderThrows(v) {
+    const d = today(), w = throwsFor(d), lift = scheduledFor(d), rd = todaysReadiness(), done = sessionsOn(d);
+    setTop(fmtDate(d, { weekday: "long", month: "long", day: "numeric" }).toUpperCase(), S.settings.name ? `Let's throw, ${S.settings.name}` : "Discus");
+    const evs = EVENTS.filter(e => (S.settings.events || EVENTS.map(x => x.key)).includes(e.key));
+    const main = S.settings.mainEvent || evs[0]?.key || "discus";
+    let html = "";
+    if (S.draft) html += `<div class="card draft"><div><div class="eyebrow">IN PROGRESS</div><h3>${esc(S.draft.name)}</h3><p class="muted">${completedSets(S.draft)} ${S.draft.type === "throws" ? "throws" : "sets"} logged</p></div><button class="btn primary" data-act="resume">Resume</button></div>`;
+    if (!rd) html += `<button class="card checkin" data-act="readiness"><div><div class="eyebrow">DAILY CHECK-IN</div><h3>How are you feeling?</h3><p class="muted">20 seconds. The coach adjusts volume to it.</p></div><span class="chev">›</span></button>`;
+    else html += `<button class="card readiness ${rd.band.cls}" data-act="readiness"><div class="score" style="--p:${rd.score}"><span>${rd.score}</span></div><div><div class="eyebrow">READINESS · ${rd.band.label.toUpperCase()}</div><p>${esc(rd.score >= 80 ? "Full practice. Chase distance on your good throws." : rd.score >= 62 ? "Normal practice, but stop each block when quality drops." : rd.score >= 45 ? "Shorter practice: fewer full throws, more drills." : "Technique only today: easy standing throws and drills.")}</p></div></button>`;
+    // Today's practice
+    const warn = w ? throwDayNotes(d, w) : [];
+    if (w && w.type === "throws") {
+      html += `<div class="card hero"><div class="row between"><div><div class="eyebrow">TODAY'S PRACTICE · ${esc(SEASON_LABEL[currentSeason()].toUpperCase())}</div><h2>${esc(w.name)}</h2></div><span class="pill">${w.duration || 60} min</span></div><p class="muted small">${esc(w.description || "")}</p>${warn.map(t => `<div class="tip-card warn">${esc(t)}</div>`).join("")}${workoutPreview(w, d)}
+        <div class="row gap">${done.some(s => s.workoutId === w.id) ? `<span class="pill good">✓ Done</span>` : ""}<button class="btn primary grow" data-act="start" data-id="${w.id}">${ICONS.play}Start practice</button><button class="btn ghost" data-act="day" data-date="${d}">Change</button></div></div>`;
+    } else {
+      html += `<div class="card hero"><div class="eyebrow">${lift ? `NO THROWS PLANNED · LIFT DAY` : "NO THROWS PLANNED TODAY"}</div><h2>${evs.length === 1 ? `${evByKey(main).name} practice` : "Start a practice"}</h2><p class="muted small">${lift ? "Rest the arm, or throw light if you want. " : "Rest day for the arm. "}${esc(implFor(main))} · log every throw, the coach watches the numbers.</p>
+        ${evs.length === 1 ? `<div class="stack"><button class="btn primary" data-act="practice-quick" data-ev="${main}" data-kind="quick">${ICONS.play}Standing + full throws</button><div class="row gap"><button class="btn ghost grow" data-act="practice-quick" data-ev="${main}" data-kind="full">Full throws only</button><button class="btn ghost grow" data-act="practice-start" data-ev="${main}">Pick a plan</button></div></div>` : `<div class="ev-grid">${evs.map(e => `<button class="ev-btn ev-${e.key}" data-act="practice-start" data-ev="${e.key}"><span class="tile h-${evHue(e.key)}">${ICONS.throws}</span><b>${e.name}</b><small>${implFor(e.key)}</small></button>`).join("")}</div>`}</div>`;
+    }
+    done.filter(s => s.type === "throws").forEach(s => html += sessionCard(s));
+    if (lift) html += `<button class="card lift-today" data-act="tab" data-tab="lifts"><span class="tile h-blue">${ICONS.lift}</span><div class="grow"><div class="eyebrow">ALSO TODAY</div><b>${esc(lift.name)}</b><div class="muted small">${w ? "Throw first, then lift." : "Open the Lifts tab"}</div></div><span class="chev">›</span></button>`;
+    // Coach
+    html += `<div class="card coach"><div class="row gap"><span class="tile h-violet">${SV('<path d="M12 3l2.5 5 5.5.8-4 3.9.9 5.5L12 15.6 7.1 18.2 8 12.7 4 8.8l5.5-.8z"/>')}</span><div class="grow"><div class="eyebrow">COACH · ${esc(SEASON_LABEL[currentSeason()].toUpperCase())}</div><p>${esc(coachFocus(main))}</p><p class="muted small">${esc(seasonNote())}</p></div></div>${weekVolumeLine(main)}</div>`;
+    // Event board
+    html += `<h4 class="section row between"><span>${evs.length === 1 ? "Your marks" : "Your events"}</span>${currentSeason() === "outdoor" ? `<button class="btn ghost sm" data-act="meet-edit">+ Log meet</button>` : ""}</h4><div class="ev-board">${evs.map(e => {
+      const st = eventStats(e.key);
+      return `<button class="card ev-card" data-act="event" data-ev="${e.key}"><div class="row between"><b>${e.name}</b>${sparkline(st.series.map(p => p.value))}</div>
+        <div class="ev-nums"><div><span>PR</span><b>${st.pr ? fmtMark(st.pr.mark) : "—"}</b></div><div><span>SB</span><b>${st.sb ? fmtMark(st.sb.mark) : "—"}</b></div><div><span>Last</span><b>${st.last ? fmtMark(st.last.value) : "—"}</b></div></div>
+        <small class="muted">${S.settings.markUnit} · ${implFor(e.key)}${st.compPr ? ` · meet best ${fmtMark(st.compPr.mark)}` : ""}</small></button>`;
+    }).join("")}</div>`;
+    const upcoming = (S.meets || []).filter(m => m.date >= d && !(m.attempts || []).some(a => num(a.mark) || a.foul)).sort((a, b) => a.date.localeCompare(b.date))[0];
+    if (upcoming) html += `<button class="card meet-next" data-act="meet-edit" data-id="${upcoming.id}"><div><div class="eyebrow">NEXT MEET · ${daysBetween(d, upcoming.date) === 0 ? "TODAY" : `IN ${daysBetween(d, upcoming.date)} DAYS`}</div><b>${esc(upcoming.name)}</b><div class="muted small">${fmtDate(upcoming.date)} · ${esc(evByKey(upcoming.event)?.name || "")}</div></div><span class="chev">›</span></button>`;
+    html += miniCalendar(R.homeMonth || d.slice(0, 7));
+    const recent = S.sessions.filter(s => s.type === "throws" && s.date !== d).slice(0, 3);
+    if (recent.length) html += `<h4 class="section">Recent practices</h4>${recent.map(sessionCard).join("")}`;
+    const meets = (S.meets || []).filter(m => (m.attempts || []).some(a => num(a.mark) || a.foul)).slice(0, 3);
+    if (meets.length) html += `<h4 class="section">Recent meets</h4>${meets.map(meetCard).join("")}`;
+    html += `<div class="row gap mt"><button class="btn ghost grow" data-act="guide-pick">Warm-ups</button><button class="btn ghost grow" data-act="tab" data-tab="lifts">Lifts</button></div>`;
+    if (!S.lastBackup || daysBetween(S.lastBackup, d) > 14) html += `<button class="card subtle" data-act="export"><div><b>Back up your data</b><p class="muted small">${S.lastBackup ? `Last backup ${fmtDate(S.lastBackup)}` : "You haven't made a backup yet"}. Tap to save a file.</p></div><span class="chev">›</span></button>`;
+    v.innerHTML = html;
+  }
+  function weekVolumeLine(ev) {
+    const ws = weekStart(today()), thisWk = throwSessions(ev).filter(s => s.date >= ws).reduce((a, s) => a + completedSets(s), 0);
+    const prev = [1, 2, 3, 4].map(i => throwSessions(ev).filter(s => s.date >= addDays(ws, -7 * i) && s.date < addDays(ws, -7 * (i - 1))).reduce((a, s) => a + completedSets(s), 0));
+    const a = avg(prev.filter(Boolean));
+    return `<div class="vol-line"><span>This week</span><b>${thisWk} throws</b>${a ? `<span class="muted">4-week avg ${Math.round(a)}</span>` : ""}</div>`;
+  }
+  function throwDayNotes(date, w) {
+    const out = [], heavy = heavyLiftBefore(date), lift = scheduledFor(date), main = /main/i.test(w.name) || w.blocks.reduce((a, b) => a + ((b.kind || blockKind(b.name)) === "full" ? b.max : 0), 0) >= 25;
+    if (heavy === "logged" && main) out.push(`Heavy lift ${heavy === "logged" ? "logged" : "planned"} yesterday. Expect to feel a bit flat: cap full throws around 30 and stop when marks fade.`);
+    if (lift && lift.type === "lift") out.push("Lift day too: throw first while you're fresh, then lift.");
+    return out;
+  }
+  const evHue = k => ({ discus: "violet", shot: "orange", hammer: "teal", weight: "pink" })[k] || "blue";
+  function meetCard(m) {
+    const marks = (m.attempts || []).filter(a => !a.foul && num(a.mark)).map(a => num(a.mark));
+    return `<button class="card session-card" data-act="meet-edit" data-id="${m.id}"><span class="tile h-amber">${SV('<path d="M8 21h8M12 17v4M7 4h10v4a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>')}</span><div class="grow"><b>${esc(m.name || "Meet")}</b><div class="muted small">${fmtDate(m.date)} · ${esc(evByKey(m.event)?.name || "")}</div><div class="meta">${marks.length ? `<span>Best ${fmtMark(Math.max(...marks))} ${esc(m.markUnit || S.settings.markUnit)}</span>` : "<span>Upcoming</span>"}${m.place ? `<span>Place ${esc(m.place)}</span>` : ""}</div></div><span class="chev">›</span></button>`;
+  }
+
+  /* ---------- THROWS: start a practice ---------- */
+  function openPracticeStart(ev) {
+    const e = evByKey(ev);
+    const templates = allWorkouts().filter(w => w.type === "throws" && eventOf(w.implement || w.name) === ev);
+    openSheet(`<div class="eyebrow">${e.name.toUpperCase()} · ${esc(implFor(ev))}</div><h3>Start ${e.name.toLowerCase()} practice</h3>
+      <div class="list">
+        <button class="li" data-act="practice-quick" data-ev="${ev}" data-kind="quick"><div><b>Quick session</b><div class="muted small">Standing throws, then full throws</div></div><span class="add">▶</span></button>
+        <button class="li" data-act="practice-quick" data-ev="${ev}" data-kind="full"><div><b>Full throws only</b><div class="muted small">One block, log every throw</div></div><span class="add">▶</span></button>
+        ${templates.map(w => `<button class="li" data-act="start" data-id="${w.id}"><div><b>${esc(w.name)}</b><div class="muted small">${w.blocks.length} blocks · ${w.duration || 60} min</div></div><span class="add">▶</span></button>`).join("")}
+      </div>
+      <p class="muted small mt">Implement weight and event list are in Settings.</p>`);
+  }
+  function quickPractice(ev, kind) {
+    const e = evByKey(ev);
+    const blocks = kind === "full" ? [{ name: "Full throws", implement: e.name, min: 6, max: 12, cue: cueOfDay(ev) }]
+      : [{ name: "Standing throws", implement: e.name, min: 4, max: 8, cue: "Build from 70% to 90%." }, { name: "Full throws", implement: e.name, min: 6, max: 10, cue: cueOfDay(ev) }];
+    startTemp({ id: "", name: `${e.name} practice`, type: "throws", implement: e.name, blocks });
+  }
+  function startTemp(w) {
+    if (S.draft && !confirm(`You have "${S.draft.name}" in progress. Replace it?`)) return;
+    S.draft = buildSession(w); R.exIdx = 0; R.scrollTop0 = true; save(true); closeSheet(); openSession();
+  }
+
+  /* ---------- THROWS: practice screen ---------- */
+  const QUAL = ["", "smooth", "ok", "forced"], QUAL_LABEL = { "": "Feel", smooth: "Smooth", ok: "OK", forced: "Forced" };
+  function renderThrowBlocks(s) {
+    const unit = s.markUnit, ev = sessionEvent(s), st = ev ? eventStats(ev) : null;
+    const allClean = s.blocks.flatMap(b => blockMarks(b, s)), fullClean = s.blocks.filter(b => (b.kind || blockKind(b.name)) === "full").flatMap(b => blockMarks(b, s));
+    const tips = liveTips(s);
+    let html = `<div class="card throw-stats"><div class="ts"><span>Throws</span><b>${completedSets(s)}</b></div><div class="ts"><span>Best</span><b>${allClean.length ? fmtMark(Math.max(...allClean)) : "—"}</b></div><div class="ts"><span>Avg full</span><b>${fullClean.length ? fmtMark(avg(fullClean)) : "—"}</b></div><div class="ts"><span>PR</span><b>${st?.pr ? fmtMark(st.pr.mark) : "—"}</b></div></div>
+      ${tips.map(t => `<div class="tip-card ${t.tone}"><b>Coach</b> ${esc(t.text)}</div>`).join("")}`;
+    html += s.blocks.map(b => {
+      const kind = b.kind || blockKind(b.name), marks = blockMarks(b, s);
+      return `<article class="ex" data-block="${b.id}"><div class="ex-head"><div><b>${esc(b.name)}</b><div class="meta"><span>${KIND_LABEL[kind]}</span><button class="meta-btn" data-act="block-weight" data-block="${b.id}">${esc(b.weight || implFor(eventOf(b.implement)) || "Implement")}</button><span>${b.attempts.filter(a => a.done).length}/${b.min}–${b.max}</span>${marks.length ? `<span class="best">Best ${fmtMark(Math.max(...marks))}</span>` : ""}</div></div><button class="icon-btn" data-act="block-menu" data-block="${b.id}" aria-label="Block options">⋯</button></div>
+        ${b.cue ? `<p class="cue">${esc(b.cue)}</p>` : ""}
+        <div class="throws">${b.attempts.map((a, i) => `<div class="set ${a.done ? "done" : ""} ${a.foul ? "foul-row" : ""}" data-att="${a.id}"><span class="sn">${i + 1}</span><input type="number" inputmode="decimal" step="any" enterkeyhint="next" data-af="mark" value="${esc(a.mark)}" placeholder="${esc(unit)}"><button class="qual ${a.q || ""}" data-act="qual" data-block="${b.id}" data-att="${a.id}">${QUAL_LABEL[a.q || ""]}</button><button class="foul ${a.foul ? "on" : ""}" data-act="foul" data-block="${b.id}" data-att="${a.id}">F</button><button class="check ${a.done ? "on" : ""}" data-act="att-done" data-block="${b.id}" data-att="${a.id}" aria-label="Log throw">✓</button></div>`).join("")}</div>
+        <div class="row gap-s ex-foot"><button class="btn ghost sm" data-act="add-att" data-block="${b.id}">+ Throw</button><button class="btn ghost sm" data-act="rm-att" data-block="${b.id}">− Throw</button></div></article>`;
+    }).join("");
+    return html;
+  }
+  // Logging a throw from the keyboard: Enter logs it and moves to the next box, adding one if needed.
+  function logAttemptFromInput(inp) {
+    const row = inp.closest("[data-att]"), blockEl = inp.closest("[data-block]"); if (!row || !blockEl) return;
+    const b = findBlock(blockEl.dataset.block), a = b?.attempts.find(q => q.id === row.dataset.att); if (!a) return;
+    a.mark = inp.value; if (!num(a.mark) && !a.foul) return;
+    a.done = true; buzz(20);
+    let idx = b.attempts.indexOf(a);
+    if (idx === b.attempts.length - 1 && b.attempts.length < Math.max(b.max, 12)) b.attempts.push({ id: uid(), mark: "", foul: false, done: false });
+    save(); renderSession();
+    const next = b.attempts[idx + 1];
+    if (next) setTimeout(() => { const el = $(`[data-att="${next.id}"] [data-af="mark"]`); el?.focus(); }, 30);
+  }
+
+  /* ---------- THROWS: event page ---------- */
+  function openEvent(ev) {
+    const e = evByKey(ev), st = eventStats(ev), unit = S.settings.markUnit;
+    const sess = throwSessions(ev).slice(0, 12), meets = (S.meets || []).filter(m => m.event === ev).slice(0, 8);
+    openSheet(`<div class="hist-head"><h3>${e.name}</h3>${st.pr ? `<span class="max-badge">PR ${fmtMark(st.pr.mark)} ${unit}</span>` : ""}</div>
+      <div class="ev-nums big"><div><span>Season best</span><b>${st.sb ? fmtMark(st.sb.mark) : "—"}</b></div><div><span>Meet best</span><b>${st.compPr ? fmtMark(st.compPr.mark) : "—"}</b></div><div><span>Standing PR</span><b>${st.standPr ? fmtMark(st.standPr.mark) : "—"}</b></div></div>
+      ${st.ratio ? `<p class="muted small">Full throws go ${Math.round((st.ratio - 1) * 100)}% farther than standing (typical: ${Math.round((e.ratio[0] - 1) * 100)}–${Math.round((e.ratio[1] - 1) * 100)}%).</p>` : ""}
+      ${Object.keys(st.byWeight).length ? `<p class="muted small">Other discs: ${Object.entries(st.byWeight).map(([w, m]) => `${esc(w)} best ${fmtMark(m.mark)}`).join(" · ")}</p>` : ""}
+      <h4 class="section">Best full throw per session (${esc(implFor(ev))})</h4><div class="card flat">${markChart(st.series, unit)}</div>
+      <div class="card coach"><div class="eyebrow">COACH</div><p>${esc(coachFocus(ev))}</p></div>
+      <h4 class="section">Practices</h4>${sess.length ? sess.map(sessionCard).join("") : `<p class="muted small">None logged yet.</p>`}
+      <h4 class="section row between"><span>Meets</span><button class="btn ghost sm" data-act="meet-edit" data-ev="${ev}">+ Log meet</button></h4>${meets.length ? meets.map(meetCard).join("") : `<p class="muted small">No meets logged.</p>`}
+      <div class="stack mt"><button class="btn primary" data-act="practice-start" data-ev="${ev}">${ICONS.play}Start ${e.name.toLowerCase()} practice</button></div>`);
+  }
+  // Line of practice bests, with meet marks drawn as larger diamonds so they read without color.
+  function markChart(points, unit) {
+    if (points.length < 2) return `<p class="muted small">Log a couple of practices to see your trend.</p>`;
+    const W = 320, H = 150, P = 30, vals = points.map(p => p.value), mn = Math.min(...vals) * .97, mx = Math.max(...vals) * 1.02;
+    const x = i => P + i / (points.length - 1) * (W - P - 8), y = v => 8 + (1 - (v - mn) / (mx - mn || 1)) * (H - 16);
+    const prac = points.map((p, i) => ({ ...p, i })).filter(p => !p.comp);
+    const d = prac.map((p, k) => `${k ? "L" : "M"}${x(p.i).toFixed(1)},${y(p.value).toFixed(1)}`).join(" ");
+    const ticks = [mn, (mn + mx) / 2, mx];
+    return `<div class="chart-wrap"><svg viewBox="0 0 ${W} ${H + 18}" class="chart" role="img" aria-label="Best throw over time">
+      ${ticks.map(t => `<line x1="${P}" x2="${W}" y1="${y(t)}" y2="${y(t)}" class="grid"/><text x="${P - 4}" y="${y(t) + 4}" text-anchor="end">${fmtMark(t)}</text>`).join("")}
+      <path d="${d}" class="line"/>
+      ${points.map((p, i) => `<g class="pt" data-tip="${p.comp ? "Meet" : "Practice"} ${fmtDate(p.date, { month: "short", day: "numeric", year: "2-digit" })}: ${fmtMark(p.value)} ${unit}"><circle cx="${x(i)}" cy="${y(p.value)}" r="12" fill="transparent"/>${p.comp ? `<rect x="${x(i) - 5}" y="${y(p.value) - 5}" width="10" height="10" transform="rotate(45 ${x(i)} ${y(p.value)})" class="meetm"/>` : `<circle cx="${x(i)}" cy="${y(p.value)}" r="4" class="dotm"/>`}</g>`).join("")}
+      <text x="${P}" y="${H + 14}">${fmtDate(points[0].date, { month: "short", day: "numeric" })}</text><text x="${W}" y="${H + 14}" text-anchor="end">${fmtDate(points.at(-1).date, { month: "short", day: "numeric" })}</text>
+    </svg><div class="tip" hidden></div></div>${points.some(p => p.comp) ? `<div class="legend"><span><i class="dot lift"></i>Practice best</span><span><i class="dia"></i>Meet</span></div>` : ""}`;
+  }
+
+  /* ---------- THROWS: meets ---------- */
+  function openMeet(id, ev) {
+    const m = (S.meets || []).find(x => x.id === id) || { id: uid(), isNew: true, name: "", date: today(), event: ev || S.settings.mainEvent || "discus", weight: "", markUnit: S.settings.markUnit, attempts: [], place: "", notes: "" };
+    const att = Array.from({ length: 6 }, (_, i) => m.attempts[i] || { mark: "", foul: false });
+    openSheet(`<h3>${m.isNew ? "Log a meet" : esc(m.name || "Meet")}</h3>
+      <label>Meet name<input id="mName" value="${esc(m.name)}" placeholder="Conference Indoor Championships"></label>
+      <div class="grid3"><label>Date<input type="date" id="mDate" value="${esc(m.date)}"></label><label>Event<select id="mEvent">${EVENTS.map(e => `<option value="${e.key}" ${m.event === e.key ? "selected" : ""}>${e.name}</option>`).join("")}</select></label><label>Implement<input id="mWeight" value="${esc(m.weight || implFor(m.event))}"></label></div>
+      <p class="muted small">Leave attempts blank for an upcoming meet. Type F for a foul.</p>
+      <div class="attempts6">${att.map((a, i) => `<label>${i + 1}<input id="mA${i}" inputmode="decimal" value="${a.foul ? "F" : esc(a.mark)}" placeholder="${esc(m.markUnit)}"></label>`).join("")}</div>
+      <div class="grid3"><label>Place<input id="mPlace" value="${esc(m.place)}" placeholder="3"></label></div>
+      <label>Notes<input id="mNotes" value="${esc(m.notes)}" placeholder="Wind, ring, how it felt"></label>
+      <div class="row gap mt"><button class="btn primary grow" data-act="meet-save" data-id="${m.id}">Save meet</button>${m.isNew ? "" : `<button class="btn ghost danger" data-act="meet-del" data-id="${m.id}">Delete</button>`}</div>`);
+  }
+  function saveMeet(id) {
+    S.meets = S.meets || [];
+    const prevBest = eventStats($("#mEvent").value).pr;
+    const m = { id, name: $("#mName").value.trim() || "Meet", date: $("#mDate").value || today(), event: $("#mEvent").value, weight: $("#mWeight").value.trim(), markUnit: S.settings.markUnit, place: $("#mPlace").value.trim(), notes: $("#mNotes").value.trim(),
+      attempts: Array.from({ length: 6 }, (_, i) => { const v = $("#mA" + i).value.trim(); return /^[fx]$/i.test(v) ? { mark: "", foul: true } : { mark: v, foul: false }; }).filter(a => a.foul || num(a.mark)) };
+    const i = S.meets.findIndex(x => x.id === id); if (i >= 0) S.meets[i] = m; else S.meets.push(m);
+    S.meets.sort((a, b) => b.date.localeCompare(a.date));
+    save(); closeSheet(); render();
+    const best = Math.max(0, ...m.attempts.filter(a => !a.foul).map(a => num(a.mark)));
+    if (best && (!prevBest || best > prevBest.mark)) { toast(`🏆 New ${evByKey(m.event).name} PR: ${fmtMark(best)} ${m.markUnit}!`, 4000); buzz([40, 60, 40]); }
+    else toast("Meet saved.");
+  }
+
   /* ---------- HISTORY ---------- */
   function renderHistory(v) {
     setTop(`${S.sessions.length} SESSIONS`, "History");
@@ -1022,11 +1394,12 @@
   function viewSession(id) {
     const s = S.sessions.find(x => x.id === id); if (!s) return;
     const body = s.type === "throws"
-      ? s.blocks.map(b => `<div class="detail"><b>${esc(b.name)}</b><div class="muted small">${b.attempts.filter(a => a.done).map((a, i) => `${i + 1}. ${a.foul ? "foul" : esc(a.mark || "✓")}`).join(" · ") || "—"}</div></div>`).join("")
+      ? s.blocks.map(b => `<div class="detail"><b>${esc(b.name)}</b>${b.weight ? ` <span class="muted small">· ${esc(b.weight)}</span>` : ""}<div class="muted small">${b.attempts.filter(a => a.done).map((a, i) => `${i + 1}. ${a.foul ? "foul" : esc(a.mark || "✓")}${a.q ? ` (${a.q})` : ""}`).join(" · ") || "—"}</div></div>`).join("")
       : s.exercises.map(x => `<div class="detail"><b>${x.label ? `<i class="lbl">${esc(x.label)}</i>` : ""}${esc(x.name)}</b><div class="muted small">${x.sets.filter(t => t.done).map(t => `${t.type === "warmup" ? "W " : ""}${t.w ? `${t.w}×` : ""}${esc(t.r)}${t.effort && t.effort !== "good" ? ` (${t.effort})` : ""}`).join(" · ") || "—"}</div></div>`).join("");
     openSheet(`<div class="eyebrow">${fmtDate(s.date, { weekday: "long", month: "long", day: "numeric", year: "numeric" }).toUpperCase()}</div><h3>${esc(s.name)}</h3>
       <div class="stats"><div><b>${completedSets(s)}</b><span>${s.type === "throws" ? "Throws" : "Sets"}</span></div>${s.type === "lift" ? `<div><b>${fmtNum(volume(s))}</b><span>${U()}</span></div>` : `<div><b>${bestMark(s) || "—"}</b><span>Best</span></div>`}<div><b>${s.duration ? fmtDur(s.duration) : "—"}</b><span>Time</span></div></div>
-      ${(s.prs || []).length ? `<p class="goodtxt">🏆 ${s.prs.map(p => `${esc(p.name)} ${fmtNum(p.to)}`).join(", ")}</p>` : ""}
+      ${(s.prs || []).length ? `<p class="goodtxt">🏆 ${s.prs.map(p => `${esc(p.name)} ${s.type === "throws" ? fmtMark(p.to) : fmtNum(p.to)}`).join(", ")}</p>` : ""}
+      ${s.type === "throws" ? `<div class="insights">${practiceInsights(s).map(t => `<p>• ${esc(t)}</p>`).join("")}</div>` : ""}
       ${body}${s.notes ? `<p class="cue">${esc(s.notes)}</p>` : ""}
       <div class="stack mt"><button class="btn primary" data-act="repeat-session" data-id="${s.id}">Do this workout again</button><button class="btn ghost" data-act="edit-session-date" data-id="${s.id}">Change date</button><button class="btn ghost danger" data-act="delete-session" data-id="${s.id}">Delete session</button></div>`);
   }
@@ -1093,6 +1466,10 @@
       <label>Your first name<input id="stName" value="${esc(st.name)}" placeholder="Optional"></label>
       <div class="grid3"><label>Units<select id="stUnit"><option value="lb" ${st.unit === "lb" ? "selected" : ""}>lb</option><option value="kg" ${st.unit === "kg" ? "selected" : ""}>kg</option></select></label><label>Round to<select id="stRound">${(st.unit === "kg" ? [1, 1.25, 2.5, 5] : [2.5, 5, 10]).map(n => `<option ${num(st.rounding) === n ? "selected" : ""}>${n}</option>`).join("")}</select></label><label>Rest (sec)<input id="stRest" type="number" value="${st.rest}"></label></div>
       <div class="grid3"><label>Throw marks<select id="stMark"><option value="ft" ${st.markUnit === "ft" ? "selected" : ""}>feet</option><option value="m" ${st.markUnit === "m" ? "selected" : ""}>meters</option></select></label><label>Theme<select id="stTheme"><option value="dark" ${st.theme === "dark" ? "selected" : ""}>Dark</option><option value="light" ${st.theme === "light" ? "selected" : ""}>Light</option></select></label><label>Block length<select id="stBlock">${[3, 4].map(n => `<option ${S.block.length === n ? "selected" : ""} value="${n}">${n} weeks</option>`).join("")}</select></label></div>
+      <h4 class="section">Discus</h4>
+      <div class="grid3"><label>Season<select id="stSeason">${[["auto", `Auto (${SEASON_LABEL[(() => { const m = pd(today()).getMonth() + 1; return m === 12 || m <= 2 ? "indoor" : m <= 6 ? "outdoor" : "offseason"; })()]})`], ["indoor", "Indoor"], ["outdoor", "Outdoor"], ["offseason", "Off-season"]].map(([v, l]) => `<option value="${v}" ${(st.season || "auto") === v ? "selected" : ""}>${l}</option>`).join("")}</select></label><label>Competition disc<input id="stImpl" value="${esc((st.implements || {}).discus || "2 kg")}"></label><label>Season start<input type="date" id="stSeasonStart" value="${esc(st.seasonStart || "")}"></label></div>
+      <p class="muted small">Heavy and light discs in your plans are a quarter kilo either side of the competition disc. Leave season start blank to use the default dates.</p>
+      <h4 class="section">Lifting</h4>
       <label class="toggle"><input type="checkbox" id="stAuto" ${st.autoMax ? "checked" : ""}> Raise my maxes automatically when I beat them</label>
       <label class="toggle"><input type="checkbox" id="stWarm" ${st.warmupSets ? "checked" : ""}> Add warm-up sets before main barbell lifts</label>
       <label class="toggle"><input type="checkbox" id="stPer" ${st.periodize ? "checked" : ""}> Wave loads across a training block</label>
@@ -1145,10 +1522,20 @@
     "start-empty": b => startWorkout("", b.dataset.date || today()),
     "resume": openSession,
     "day": b => openDay(b.dataset.date),
-    "pick-for-day": b => { const d = b.dataset.date; openWorkoutPicker(id => { S.schedule[d] = id; save(); closeSheet(); render(); toast("Scheduled."); }, `Workout for ${fmtDate(d)}`); },
-    "set-rest": b => { S.schedule[b.dataset.date] = ""; save(); closeSheet(); render(); },
-    "reset-day": b => { delete S.schedule[b.dataset.date]; save(); closeSheet(); render(); },
-    "week-day": b => { const i = num(b.dataset.i); openWorkoutPicker(id => { S.week[i] = id || ""; save(); closeSheet(); render(); }, `Every ${DAYLONG[i]}`, true); },
+    "pick-for-day": b => { const d = b.dataset.date, th = b.dataset.kind === "throws"; R.pickType = th ? "throws" : "lift"; openWorkoutPicker(id => { (th ? (S.throwSchedule = S.throwSchedule || {}) : S.schedule)[d] = id; save(); closeSheet(); render(); toast("Scheduled."); }, `${th ? "Throws" : "Lift"} for ${fmtDate(d)}`); },
+    "set-rest": b => { (b.dataset.kind === "throws" ? (S.throwSchedule = S.throwSchedule || {}) : S.schedule)[b.dataset.date] = ""; save(); closeSheet(); render(); },
+    "reset-day": b => { delete (b.dataset.kind === "throws" ? S.throwSchedule : S.schedule)[b.dataset.date]; save(); closeSheet(); render(); },
+    "throw-week-day": b => { const i = num(b.dataset.i); R.pickType = "throws"; openWorkoutPicker(id => { S.throwWeek[i] = id || ""; save(); closeSheet(); render(); }, `Throws every ${DAYLONG[i]}`, true); },
+    "reset-throw-plan": () => { S.throwWeek = defaults().throwWeek; save(); render(); toast("Throws plan reset."); },
+    "practice-start": b => openPracticeStart(b.dataset.ev || "discus"),
+    "practice-quick": b => quickPractice(b.dataset.ev || "discus", b.dataset.kind),
+    "event": b => openEvent(b.dataset.ev),
+    "meet-edit": b => openMeet(b.dataset.id, b.dataset.ev),
+    "meet-save": b => saveMeet(b.dataset.id),
+    "meet-del": b => { if (!confirm("Delete this meet?")) return; S.meets = S.meets.filter(m => m.id !== b.dataset.id); save(); closeSheet(); render(); },
+    "qual": b => { collectInputs(); const bl = findBlock(b.dataset.block), a = bl?.attempts.find(q => q.id === b.dataset.att); if (!a) return; a.q = QUAL[(QUAL.indexOf(a.q || "") + 1) % QUAL.length]; save(); renderSession(); },
+    "block-weight": b => { collectInputs(); const bl = findBlock(b.dataset.block); const v = prompt("Implement weight for this block (e.g. 2 kg, 1.75 kg)", bl.weight || ""); if (v === null) return; bl.weight = v.trim(); save(); renderSession(); },
+    "week-day": b => { const i = num(b.dataset.i); R.pickType = "lift"; openWorkoutPicker(id => { S.week[i] = id || ""; save(); closeSheet(); render(); }, `Every ${DAYLONG[i]}`, true); },
     "pick-cat": b => { R.picker.cat = b.dataset.cat; renderPicker(); },
     "pick-w": b => R.picker?.onPick(b.dataset.id),
     "cal-move": b => { const d = pd(R.calMonth + "-01"); d.setMonth(d.getMonth() + num(b.dataset.n)); R.calMonth = ds(d).slice(0, 7); render(); },
@@ -1242,9 +1629,10 @@
       const st = S.settings, oldUnit = st.unit;
       st.name = $("#stName").value.trim(); st.unit = $("#stUnit").value; st.rounding = num($("#stRound").value) || 5; st.rest = num($("#stRest").value) || 120;
       if (st.unit !== oldUnit) st.rounding = st.unit === "kg" ? 2.5 : 5;
-      st.markUnit = $("#stMark").value; st.theme = $("#stTheme").value; st.autoMax = $("#stAuto").checked; st.warmupSets = $("#stWarm").checked; st.periodize = $("#stPer").checked; S.block.length = num($("#stBlock").value) || 4;
+      st.markUnit = $("#stMark").value; st.season = $("#stSeason").value; st.implements = { ...(st.implements || {}), discus: $("#stImpl").value.trim() || "2 kg" }; st.seasonStart = $("#stSeasonStart").value; st.theme = $("#stTheme").value; st.autoMax = $("#stAuto").checked; st.warmupSets = $("#stWarm").checked; st.periodize = $("#stPer").checked; S.block.length = num($("#stBlock").value) || 4;
       save(true); closeSheet(); render(); toast("Settings saved.");
     },
+    "coach-import": () => toast("Coach PDF import is coming in the next update."),
     "export": exportJSON, "export-csv": exportCSV, "install-help": installHelp,
     "install-now": async () => { if (!R.deferredPrompt) return; R.deferredPrompt.prompt(); await R.deferredPrompt.userChoice; R.deferredPrompt = null; closeSheet(); },
     "add-exercise": () => { const name = prompt("Exercise name"); if (!name) return; if (exerciseList().some(e => keyOf(e.name) === keyOf(name))) return toast("That exercise already exists."); const eq = prompt("Equipment (Barbell, Dumbbell, Machine, Cable, Bodyweight…)", "Barbell") || "Other"; S.custom.exercises.push({ name: name.trim(), category: "Custom", equipment: eq }); exIndex = null; save(); toast("Exercise added."); },
@@ -1266,6 +1654,9 @@
     if (t.id === "pickQ") { R.picker.q = t.value; renderPicker(); }
     if (t.id === "exQ") { R.exPick.q = t.value; renderExPicker(); }
     if (t.closest("#session")) { clearTimeout(R.inT); R.inT = setTimeout(() => { collectInputs(); save(); }, 400); }
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Enter" && e.target.matches?.('[data-af="mark"]')) { e.preventDefault(); collectInputs(); logAttemptFromInput(e.target); }
   });
   document.addEventListener("change", e => { if (e.target.id === "importFile" && e.target.files[0]) importFile(e.target.files[0]); });
   // Chart tooltips (tap or hover)
@@ -1292,5 +1683,6 @@
       reg.addEventListener("updatefound", () => { const nw = reg.installing; nw?.addEventListener("statechange", () => { if (nw.state === "installed" && navigator.serviceWorker.controller) toast("LiftLog updated. Reopen the app to load it.", 4000); }); });
     }).catch(() => { });
   }
-  window.LiftLog = { get state() { return S; }, prescribe, pctFor, e1rm, phaseFor }; // handy for debugging
+  // Public hooks for add-on modules (e.g. coach-import.js). Add-ons can register click actions in LiftLog.actions.
+  window.LiftLog = { get state() { return S; }, set state(v) { S = v; }, prescribe, pctFor, e1rm, phaseFor, save, render, openSheet, closeSheet, toast, setMax, getMax, exerciseList, workoutById, scheduledFor, throwsFor, actions, esc, uid, today };
 })();
