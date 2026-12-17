@@ -1,5 +1,5 @@
 // LiftLog service worker: caches the app so it opens instantly and works offline.
-const CACHE = "liftlog-v13.0.0";
+const CACHE = "liftlog-v13.1.0";
 const SHELL = ["./", "./index.html", "./styles.css", "./app.js", "./data.js", "./manifest.json", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });

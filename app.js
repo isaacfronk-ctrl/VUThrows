@@ -5,7 +5,7 @@
   const D = window.LL_DATA;
   const KEY = "liftlog_v12";
   const OLD_KEYS = ["liftlog_v2_data", "liftlog_data_v1"];
-  const VERSION = "13.0.0";
+  const VERSION = "13.1.0";
 
   /* ---------- small utilities ---------- */
   const $ = (s, r = document) => r.querySelector(s);
@@ -425,9 +425,9 @@
   function render() {
     exIndex = null;
     document.documentElement.dataset.theme = S.settings.theme;
-    $$("#tabbar button").forEach(b => b.classList.toggle("active", b.dataset.tab === R.tab || (b.dataset.tab === "lifts" && ["today", "workouts"].includes(R.tab))));
+    $$("#tabbar button").forEach(b => b.classList.toggle("active", b.dataset.tab === R.tab || (b.dataset.tab === "lifts" && ["today", "workouts"].includes(R.tab)) || (b.dataset.tab === "throws" && R.tab === "rehab")));
     const v = $("#view");
-    ({ throws: renderThrows, calendar: renderCalendar, lifts: renderToday, today: renderToday, workouts: renderWorkouts, progress: renderProgress, history: renderProfile })[R.tab](v);
+    ({ throws: renderThrows, calendar: renderCalendar, lifts: renderToday, today: renderToday, workouts: renderWorkouts, progress: renderProgress, history: renderProfile, rehab: renderRehab })[R.tab](v);
   }
 
   /* ---------- TODAY ---------- */
@@ -440,7 +440,7 @@
     return `<ul class="preview">${w.items.map((it, i) => {
       const p = Array.isArray(it.scheme) && it.scheme.length ? { w: num(it.scheme[0].weight) || "" } : prescribe(it.name, it.reps, { phase: ph, readiness: rd, pct: it.pct, date });
       const sets = kindOf(it.name, it.reps) === "load" && ph ? Math.max(1, Math.round(it.sets * ph.sets)) : it.sets;
-      return `<li><span><i class="lbl">${labels[i]}</i>${esc(it.name)}</span><b>${sets}×${esc(it.reps)}${p.w ? ` · ${p.w}` : ""}</b></li>`;
+      return `<li><span><i class="lbl">${labels[i]}</i>${esc(it.name)}${siFlag(it.name) ? ` <em class="si-mini">⚠ SI</em>` : ""}</span><b>${sets}×${esc(it.reps)}${p.w ? ` · ${p.w}` : ""}</b></li>`;
     }).join("")}</ul>`;
   }
 
@@ -451,6 +451,7 @@
     if (S.draft) {
       html += `<div class="card draft"><div><div class="eyebrow">IN PROGRESS</div><h3>${esc(S.draft.name)}</h3><p class="muted">${completedSets(S.draft)} sets logged · started ${new Date(S.draft.startedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</p></div><button class="btn primary" data-act="resume">Resume</button></div>`;
     }
+    if (S.rehab?.active) html += rehabCard();
     // Readiness
     if (!rd) html += `<button class="card checkin" data-act="readiness"><div><div class="eyebrow">DAILY CHECK-IN</div><h3>How are you feeling?</h3><p class="muted">20 seconds. Today's weights adjust to it.</p></div><span class="chev">›</span></button>`;
     else html += `<button class="card readiness ${rd.band.cls}" data-act="readiness"><div class="score" style="--p:${rd.score}"><span>${rd.score}</span></div><div><div class="eyebrow">READINESS · ${rd.band.label.toUpperCase()}</div><p>${esc(rd.band.msg)}</p></div></button>`;
@@ -708,6 +709,7 @@
         <button class="act-chip" data-act="ex-history" data-name="${esc(x.name)}">↗ History</button>
         ${x.subs.length ? `<button class="act-chip" data-act="ex-menu" data-ex="${x.id}">⇄ Swap</button>` : ""}
       </div>
+      ${siFlag(x.name) ? `<div class="siflag">⚠ SI joint: ${esc(siFlag(x.name).note || "limited range of motion, pain-free only")}</div>` : ""}
       ${x.cue || x.notes ? `<p class="cue">${esc(x.cue || x.notes)}</p>` : ""}
       ${x.journal ? `<p class="cue journal">📝 ${esc(x.journal)}</p>` : ""}
       ${x.last ? `<p class="muted small last">Last time (${fmtDate(x.lastDate, { month: "short", day: "numeric" })}): ${esc(x.last)}</p>` : ""}
@@ -721,6 +723,7 @@
     const lastDone = [...x.sets].reverse().find(t => t.done && t.type === "work");
     return `<article class="ex ${allDone ? "complete" : ""} ${bare ? "bare" : ""} ${x.skipped ? "skipped" : ""}" data-ex="${x.id}">
       ${bare ? "" : `<div class="ex-head"><div class="ex-title">${x.label ? `<span class="lbl big">${esc(x.label)}</span>` : ""}<div><b>${esc(x.name)}</b><div class="muted small">${work.length} × ${esc(x.reps || "—")}${x.why ? ` · ${esc(x.why)}` : ""}</div></div></div><button class="icon-btn" data-act="ex-menu" data-ex="${x.id}" aria-label="Exercise options">⋯</button></div>
+      ${siFlag(x.name) ? `<div class="siflag">⚠ SI joint: ${esc(siFlag(x.name).note || "limited range of motion, pain-free only")}</div>` : ""}
       ${x.cue ? `<p class="cue">${esc(x.cue)}</p>` : x.notes ? `<p class="cue">${esc(x.notes)}</p>` : ""}
       ${x.last ? `<p class="muted small last">Last (${fmtDate(x.lastDate, { month: "short", day: "numeric" })}): ${esc(x.last)}</p>` : ""}`}
       <div class="sets ${x.kind}">
@@ -868,7 +871,7 @@
     openSheet(`<div class="eyebrow">${esc(x.label || "EXERCISE")}</div><h3>${esc(x.name)}</h3>
       ${x.subs.length ? `<h4 class="section">Swap for</h4><div class="chips">${x.subs.map(n => `<button class="chip" data-act="swap" data-ex="${x.id}" data-name="${esc(n)}">${esc(n)}</button>`).join("")}</div>` : ""}
       ${x.kind === "load" ? `<h4 class="section">Max</h4><div class="row gap"><input type="number" inputmode="decimal" id="exMax" value="${max ? Math.round(max.value) : ""}" placeholder="1-rep max (${U()})"><button class="btn primary" data-act="ex-set-max" data-ex="${x.id}">Save &amp; reload weights</button></div>${max ? `<p class="muted small">${max.source === "tested" ? "Tested" : "Estimated from your sets"} · ${fmtDate(max.date)}</p>` : `<p class="muted small">No max yet. Enter one, or LiftLog will estimate it after you log this lift.</p>`}` : ""}
-      <div class="stack mt"><button class="btn ghost" data-act="ex-reload" data-ex="${x.id}">Recalculate weights</button><button class="btn ghost" data-act="ex-history" data-name="${esc(x.name)}">View history &amp; chart</button><button class="btn ghost" data-act="ex-up" data-ex="${x.id}">Move up</button><button class="btn ghost danger" data-act="ex-remove" data-ex="${x.id}">Remove from workout</button></div>`);
+      <div class="stack mt"><button class="btn ghost" data-act="ex-reload" data-ex="${x.id}">Recalculate weights</button><button class="btn ghost" data-act="ex-history" data-name="${esc(x.name)}">View history &amp; chart</button><button class="btn ghost" data-act="si-flag-edit" data-name="${esc(x.name)}">${siFlag(x.name) ? "⚠ Edit SI flag" : "⚠ Flag: irritates SI joint"}</button><button class="btn ghost" data-act="ex-up" data-ex="${x.id}">Move up</button><button class="btn ghost danger" data-act="ex-remove" data-ex="${x.id}">Remove from workout</button></div>`);
   }
   function reloadExercise(x) {
     const p = prescribe(x.name, x.reps, { pct: x.pct });
@@ -1175,6 +1178,13 @@
       if (band && r < band[0]) tips.push({ tone: "info", text: `Full throws only add ${Math.round((r - 1) * 100)}% over standing today. The turn isn't adding speed yet; focus on rhythm into the middle.` });
     }
     if (rd && rd.score < 55 && done.length >= 12) tips.push({ tone: "warn", text: `Readiness was ${rd.score} today and you're at ${done.length} throws. Keep it short and sharp.` });
+    const pa = throwPainAdvice();
+    if (pa && pa.cap != null) {
+      const fullN = s.blocks.filter(b => (b.kind || blockKind(b.name)) === "full").reduce((n, b) => n + b.attempts.filter(a => a.done).length, 0);
+      if (pa.cap === 0 && fullN > 0) tips.unshift({ tone: "warn", text: "SI pain is 5+ today: no full throws. Stick to drills and easy standing throws." });
+      else if (pa.cap > 0 && fullN >= pa.cap) tips.unshift({ tone: "warn", text: `That's ${fullN} full throws, your cap with today's SI pain. Finish with drills or call it.` });
+      else if (!done.length) tips.unshift({ tone: "warn", text: pa.text });
+    }
     if (!tips.length) {
       if (!done.length) tips.push({ tone: "info", text: `Start at 70–80% effort. Cue for today: ${ev ? cueOfDay(ev) : "one cue per block."}` });
       else tips.push({ tone: "info", text: ev ? `Cue: ${cueOfDay(ev)}` : "Keep one cue per block. Stop when quality drops." });
@@ -1225,10 +1235,12 @@
     if (S.draft) html += `<div class="card draft"><div><div class="eyebrow">IN PROGRESS</div><h3>${esc(S.draft.name)}</h3><p class="muted">${completedSets(S.draft)} ${S.draft.type === "throws" ? "throws" : "sets"} logged</p></div><button class="btn primary" data-act="resume">Resume</button></div>`;
     if (!rd) html += `<button class="card checkin" data-act="readiness"><div><div class="eyebrow">DAILY CHECK-IN</div><h3>How are you feeling?</h3><p class="muted">20 seconds. The coach adjusts volume to it.</p></div><span class="chev">›</span></button>`;
     else html += `<button class="card readiness ${rd.band.cls}" data-act="readiness"><div class="score" style="--p:${rd.score}"><span>${rd.score}</span></div><div><div class="eyebrow">READINESS · ${rd.band.label.toUpperCase()}</div><p>${esc(rd.score >= 80 ? "Full practice. Chase distance on your good throws." : rd.score >= 62 ? "Normal practice, but stop each block when quality drops." : rd.score >= 45 ? "Shorter practice: fewer full throws, more drills." : "Technique only today: easy standing throws and drills.")}</p></div></button>`;
+    html += rehabCard();
+    const pa = throwPainAdvice();
     // Today's practice
     const warn = w ? throwDayNotes(d, w) : [];
     if (w && w.type === "throws") {
-      html += `<div class="card hero"><div class="row between"><div><div class="eyebrow">TODAY'S PRACTICE · ${esc(SEASON_LABEL[currentSeason()].toUpperCase())}</div><h2>${esc(w.name)}</h2></div><span class="pill">${w.duration || 60} min</span></div><p class="muted small">${esc(w.description || "")}</p>${warn.map(t => `<div class="tip-card warn">${esc(t)}</div>`).join("")}${workoutPreview(w, d)}
+      html += `<div class="card hero"><div class="row between"><div><div class="eyebrow">TODAY'S PRACTICE · ${esc(SEASON_LABEL[currentSeason()].toUpperCase())}</div><h2>${esc(w.name)}</h2></div><span class="pill">${w.duration || 60} min</span></div><p class="muted small">${esc(w.description || "")}</p>${pa ? `<div class="tip-card ${pa.tone === "bad" ? "warn" : pa.tone}"><b>SI check</b> ${esc(pa.text)}</div>` : ""}${warn.map(t => `<div class="tip-card warn">${esc(t)}</div>`).join("")}${workoutPreview(w, d)}
         <div class="row gap">${done.some(s => s.workoutId === w.id) ? `<span class="pill good">✓ Done</span>` : ""}<button class="btn primary grow" data-act="start" data-id="${w.id}">${ICONS.play}Start practice</button><button class="btn ghost" data-act="day" data-date="${d}">Change</button></div></div>`;
     } else {
       html += `<div class="card hero"><div class="eyebrow">${lift ? `NO THROWS PLANNED · LIFT DAY` : "NO THROWS PLANNED TODAY"}</div><h2>${evs.length === 1 ? `${evByKey(main).name} practice` : "Start a practice"}</h2><p class="muted small">${lift ? "Rest the arm, or throw light if you want. " : "Rest day for the arm. "}${esc(implFor(main))} · log every throw, the coach watches the numbers.</p>
@@ -1382,6 +1394,142 @@
     if (best && (!prevBest || best > prevBest.mark)) { toast(`🏆 New ${evByKey(m.event).name} PR: ${fmtMark(best)} ${m.markUnit}!`, 4000); buzz([40, 60, 40]); }
     else toast("Meet saved.");
   }
+
+  /* ---------- SI JOINT REHAB ---------- */
+  // Conservative, commonly used SI / low-back progressions. Editable so they can match what the AT or PT prescribes.
+  const REHAB_DEFAULT = {
+    1: [
+      ["90/90 breathing", "2 × 5 breaths", "On your back, feet on a wall or chair. Slow breath out, ribs down."],
+      ["Pelvic tilts", "2 × 10", "Small, pain-free rocks of the pelvis."],
+      ["Abdominal brace", "10 × 10 s", "Gently tighten your stomach like bracing for a poke. Keep breathing."],
+      ["Glute bridge hold (short range)", "2 × 8 × 5 s", "Lift only as high as stays pain-free. Squeeze your glutes, not your back."],
+      ["Clamshells", "2 × 12 each", "Keep your pelvis still. Slow on the way down."],
+      ["Bird dog", "2 × 6 each, 5 s hold", "Reach long, keep your hips level. Don't arch."],
+      ["Side-lying hip abduction", "2 × 10 each", "Toes slightly down, leg slightly behind you."],
+      ["Easy walk", "10–20 min", "Flat ground, comfortable pace."]
+    ],
+    2: [
+      ["Dead bug", "3 × 8 each", "Low back stays gently down. Exhale as the arm and leg reach."],
+      ["Glute bridge", "3 × 12", "Full range if pain-free. Pause at the top."],
+      ["Side plank (knees)", "3 × 20 s each", "Straight line from knees to head."],
+      ["Bird dog with reach", "3 × 8 each", "Slow and level. Add a 3 s hold."],
+      ["Pallof press", "3 × 10 each", "Resist rotation. Hips square."],
+      ["Banded lateral walk", "3 × 10 steps each way", "Small steps, stay tall, toes forward."],
+      ["Single-leg bridge", "2 × 8 each", "Only if two-leg bridges are pain-free."],
+      ["Hip hinge with dowel", "2 × 10", "Dowel touches head, upper back and tailbone the whole time."],
+      ["45° back extension (bodyweight)", "2 × 10", "Neutral spine, rise only to a straight line (no arching past it), squeeze glutes at the top. Pain 3/10 or less during, and no worse next morning; otherwise cut range or load."],
+      ["Reverse hyper (very light)", "2 × 10", "Controlled up and down, legs stop at parallel, no swinging. Pain 3/10 or less during, and no worse next morning; otherwise cut range or load."]
+    ],
+    3: [
+      ["Side plank", "3 × 30 s each", "Full plank from the feet."],
+      ["Suitcase carry", "3 × 30 yd each", "Stand tall, don't lean toward the weight."],
+      ["Half-kneeling cable chop", "3 × 8 each", "Rotate through the upper back, pelvis stays still."],
+      ["Single-leg RDL (light)", "3 × 8 each", "Hips level, slow lowering."],
+      ["Goblet box squat", "3 × 8", "Pain-free depth only. Box sets the range."],
+      ["Med ball rotational throw (light)", "3 × 5 each", "Smooth, about 50–70% effort. Stop if the SI joint talks."],
+      ["Hip airplane", "2 × 5 each", "Hold something for balance. Slow rotation over the standing hip."],
+      ["45° back extension (light load)", "3 × 10", "Hold a light plate. Straight line at the top, glute squeeze, no hyperextension. Pain 3/10 or less during, and no worse next morning; otherwise cut range or load."],
+      ["Reverse hyper", "3 × 12", "Add load slowly. Controlled both ways, stop at parallel. Pain 3/10 or less during, and no worse next morning; otherwise cut range or load."]
+    ]
+  };
+  const STAGE_INFO = {
+    1: { name: "Calm it down", goal: "Settle the joint and wake up your core and glutes without irritation." },
+    2: { name: "Build stability", goal: "More core and hip strength, still no pain during or after." },
+    3: { name: "Load & rotate", goal: "Strength under load and controlled rotation, getting you ready for full throwing." }
+  };
+  const rehabDefaults = () => ({ active: true, stage: 1, startedAt: today(), exercises: Object.fromEntries(Object.entries(REHAB_DEFAULT).map(([k, list]) => [k, list.map(([name, dose, cue]) => ({ id: uid(), name, dose, cue }))])), log: {}, pain: {}, flags: {} });
+  const RH = () => (S.rehab = S.rehab || rehabDefaults());
+  function painOn(date) { return RH().pain[date] || null; }
+  function recentPain(days) { const out = []; for (let i = days - 1; i >= 0; i--) { const d = addDays(today(), -i), p = painOn(d); out.push({ date: d, v: p ? num(p.rest) : null, flare: p?.flare, red: p?.red }); } return out; }
+  function stageSessions(stage) { return Object.values(RH().log).filter(l => l.stage === stage && l.completed).length; }
+  // Rules: advance when sessions + calm pain allow; hold on moderate pain or a flare; step back on high pain or repeated flares.
+  function rehabStatus() {
+    const r = RH(), p = painOn(today()), last = recentPain(7).filter(x => x.v != null), lastN = n => last.slice(-n);
+    if (p?.red) return { tone: "bad", key: "red", text: "Pain down your leg, numbness or weakness: stop the rehab and throwing today and contact your athletic trainer or doctor." };
+    if (p && num(p.rest) >= 7) return { tone: "bad", key: "stop", text: "Pain is high (7+). Rest, gentle walking only, and check in with your athletic trainer." };
+    const flares = recentPain(3).filter(x => x.flare).length;
+    if ((p && num(p.rest) >= 6) || flares >= 2) return { tone: "warn", key: "back", text: r.stage > 1 ? `Pain is up${flares >= 2 ? " with repeated flare-ups" : ""}. Drop back to stage ${r.stage - 1} for a few days.` : "Pain is up. Do only the breathing, bracing and walking today." };
+    if ((p && num(p.rest) >= 4) || recentPain(2).some(x => x.flare)) return { tone: "warn", key: "hold", text: `Hold at stage ${r.stage}. Keep every rep pain-free; skip anything that hurts.` };
+    if (r.stage === 1 && stageSessions(1) >= 3 && lastN(3).length === 3 && lastN(3).every(x => x.v <= 3 && !x.flare)) return { tone: "good", key: "up", text: "3+ sessions and pain 3 or less for 3 days. You can move to stage 2." };
+    if (r.stage === 2 && stageSessions(2) >= 5 && lastN(5).length === 5 && lastN(5).every(x => x.v <= 2 && !x.flare)) return { tone: "good", key: "up", text: "5+ sessions and pain 2 or less for 5 days. You can move to stage 3." };
+    if (r.stage === 3 && stageSessions(3) >= 6 && lastN(5).length === 5 && lastN(5).every(x => x.v <= 1)) return { tone: "good", key: "done", text: "Stage 3 is going well. Ask your AT about clearing full lifts and full-effort throwing." };
+    return { tone: "info", key: "go", text: p ? `Stage ${r.stage}: keep going. Everything should stay pain-free (0–2 out of 10 is OK).` : "Do your pain check-in first. It decides whether you progress or hold." };
+  }
+  // How today's SI pain should change discus work.
+  function throwPainAdvice() {
+    if (!S.rehab?.active) return null;
+    const p = painOn(today()); if (!p) return null;
+    const v = num(p.rest);
+    if (p.red || v >= 7) return { tone: "bad", cap: 0, text: "No throwing today. SI pain is too high, so rest it and check in with your AT." };
+    if (v >= 5) return { tone: "warn", cap: 0, text: `SI pain ${v}/10: drills and standing throws only at easy effort, no full throws.` };
+    if (v >= 3 || p.flare) return { tone: "warn", cap: 15, text: `SI pain ${v}/10${p.flare ? " and a flare yesterday" : ""}: cap full throws around 15 at 80% effort. Stop if it sharpens.` };
+    return { tone: "good", cap: null, text: `SI pain ${v}/10: OK to throw as planned. Stop if pain goes above 3.` };
+  }
+  const siFlag = name => (S.rehab?.flags || {})[keyOf(name)] || null;
+
+  function rehabCard() {
+    if (!S.rehab) { RH(); save(); }
+    if (!S.rehab?.active) return `<button class="card subtle" data-act="rehab-open"><div><b>SI joint rehab</b><p class="muted small">Set up a staged rehab plan for winter break.</p></div><span class="chev">›</span></button>`;
+    const r = RH(), st = rehabStatus(), done = RH().log[today()]?.completed, p = painOn(today());
+    return `<button class="card rehab-card ${st.tone}" data-act="rehab-open"><span class="tile h-green">${ICONS.recovery}</span><div class="grow"><div class="eyebrow">SI REHAB · STAGE ${r.stage} · ${STAGE_INFO[r.stage].name.toUpperCase()}</div><b>${done ? "✓ Today's rehab done" : "Today's rehab: " + r.exercises[r.stage].length + " exercises"}</b><div class="muted small">${p ? `Pain ${num(p.rest)}/10 · ` : ""}${esc(st.text)}</div></div><span class="chev">›</span></button>`;
+  }
+
+  function renderRehab(v) {
+    const r = RH(), st = rehabStatus(), p = painOn(today()), log = r.log[today()] || { done: [], stage: r.stage };
+    setTop("WINTER BREAK", "SI joint rehab");
+    const pain = recentPain(14);
+    const list = r.exercises[r.stage] || [];
+    v.innerHTML = `<button class="btn ghost sm mb" data-act="tab" data-tab="throws">‹ Back to discus</button>
+      <div class="disclaimer">This plan is general guidance, not medical advice. It doesn't replace your athletic trainer or PT. Edit the exercises to match what they give you, and stop anything that causes sharp or worsening pain.</div>
+      <div class="card"><div class="row between"><b>Pain check-in</b><span class="muted small">${p ? "Saved today" : "Not done yet"}</span></div>
+        <p class="muted small">SI / low-back pain right now, 0 = none, 10 = worst.</p>
+        <div class="pain-scale">${Array.from({ length: 11 }, (_, i) => `<button class="${p && num(p.rest) === i ? "on" : ""} p${i}" data-act="pain-set" data-v="${i}">${i}</button>`).join("")}</div>
+        <label class="toggle"><input type="checkbox" id="pFlare" ${p?.flare ? "checked" : ""}> It flared up after training or rehab yesterday</label>
+        <label class="toggle"><input type="checkbox" id="pRed" ${p?.red ? "checked" : ""}> Pain down my leg, numbness, tingling or weakness</label>
+        ${pain.some(x => x.v != null) ? `<div class="pain-trend">${pain.map(x => `<i class="${x.v == null ? "none" : x.v >= 6 ? "hi" : x.v >= 3 ? "mid" : "lo"}" style="height:${x.v == null ? 4 : 6 + x.v * 5}px" title="${fmtDate(x.date)}: ${x.v ?? "no check-in"}"></i>`).join("")}</div><div class="muted small center">Last 14 days</div>` : ""}
+      </div>
+      <div class="tip-card ${st.tone === "bad" ? "warn bad" : st.tone}"><b>Rehab coach</b> ${esc(st.text)}</div>
+      ${st.key === "up" ? `<button class="btn primary full mb" data-act="rehab-stage" data-n="1">Move to stage ${r.stage + 1}</button>` : ""}
+      ${st.key === "back" && r.stage > 1 ? `<button class="btn ghost full mb" data-act="rehab-stage" data-n="-1">Drop back to stage ${r.stage - 1}</button>` : ""}
+      <div class="stages">${[1, 2, 3].map(n => `<button class="stage ${n === r.stage ? "on" : n < r.stage ? "past" : ""}" data-act="rehab-goto" data-n="${n}"><b>${n}</b><span>${STAGE_INFO[n].name}</span></button>`).join("")}</div>
+      <p class="muted small">${esc(STAGE_INFO[r.stage].goal)} ${stageSessions(r.stage)} session${stageSessions(r.stage) === 1 ? "" : "s"} done at this stage.</p>
+      <h4 class="section row between"><span>Today's session</span><button class="btn ghost sm" data-act="rehab-edit">Edit exercises</button></h4>
+      <div class="card list">${list.map(x => `<button class="li rehab-ex ${log.done.includes(x.id) ? "done" : ""}" data-act="rehab-check" data-id="${x.id}"><span class="rcheck">${log.done.includes(x.id) ? "✓" : ""}</span><div class="grow"><b>${esc(x.name)}</b><div class="muted small">${esc(x.dose)}${x.cue ? ` · ${esc(x.cue)}` : ""}</div></div></button>`).join("")}</div>
+      <button class="btn ${log.completed ? "ghost" : "primary"} full" data-act="rehab-complete">${log.completed ? "✓ Session logged (tap to undo)" : "Log today's rehab session"}</button>
+      <h4 class="section row between"><span>Lifts that irritate it</span><button class="btn ghost sm" data-act="si-flag-add">+ Add lift</button></h4>
+      <p class="muted small">Flagged lifts show a limited-range reminder whenever they come up in a workout.</p>
+      ${Object.keys(r.flags).length ? `<div class="card list">${Object.entries(r.flags).map(([k, f]) => `<button class="li" data-act="si-flag-edit" data-name="${esc(f.name)}"><div><b>⚠ ${esc(f.name)}</b><div class="muted small">${esc(f.note || "Limited range of motion")}</div></div><span class="chev">›</span></button>`).join("")}</div>` : `<p class="muted small">None yet. You can also flag a lift from its ⋯ menu during a workout.</p>`}
+      <h4 class="section">How throwing adjusts to pain</h4>
+      <div class="card"><p class="small">0–2: throw as planned · 3–4 (or a flare): about 15 full throws at 80% · 5–6: drills and standing throws only · 7+ or leg symptoms: no throwing.</p>${throwPainAdvice() ? `<div class="tip-card ${throwPainAdvice().tone === "bad" ? "warn" : throwPainAdvice().tone}"><b>Today</b> ${esc(throwPainAdvice().text)}</div>` : ""}</div>
+      <button class="btn ghost danger full mt" data-act="rehab-toggle">${r.active ? "Turn off rehab" : "Turn on rehab"}</button>`;
+  }
+  function savePain(v) {
+    const r = RH();
+    r.pain[today()] = { rest: v, flare: $("#pFlare")?.checked || false, red: $("#pRed")?.checked || false };
+    save(); render();
+    const st = rehabStatus(); if (st.tone === "bad") toast(st.text, 5000);
+  }
+  function openRehabEditor() {
+    const r = RH(), stage = R.rehabEditStage || r.stage, list = r.exercises[stage];
+    openSheet(`<h3>Edit rehab exercises</h3><div class="tabs">${[1, 2, 3].map(n => `<button class="${n === stage ? "on" : ""}" data-act="rehab-edit-stage" data-n="${n}">Stage ${n}</button>`).join("")}</div>
+      <p class="muted small">Match these to what your AT or PT prescribed.</p>
+      <div id="rehabRows">${list.map((x, i) => `<div class="ed-row"><div class="row between"><b>${i + 1}.</b><span class="row gap-s"><button class="icon-sm" data-act="rehab-ex-move" data-i="${i}" data-n="-1">↑</button><button class="icon-sm" data-act="rehab-ex-move" data-i="${i}" data-n="1">↓</button><button class="icon-sm" data-act="rehab-ex-del" data-i="${i}">✕</button></span></div>
+        <label>Exercise<input data-rx="name" data-i="${i}" value="${esc(x.name)}"></label><div class="grid3"><label style="grid-column: span 3">Sets / reps / time<input data-rx="dose" data-i="${i}" value="${esc(x.dose)}"></label></div><label>Cue<input data-rx="cue" data-i="${i}" value="${esc(x.cue || "")}"></label></div>`).join("")}</div>
+      <button class="btn ghost full" data-act="rehab-ex-add">+ Add exercise</button>
+      <div class="row gap mt"><button class="btn primary grow" data-act="rehab-edit-save">Save</button><button class="btn ghost" data-act="rehab-reset-stage">Reset stage ${stage}</button></div>`);
+  }
+  function syncRehabEditor() {
+    const r = RH(), stage = R.rehabEditStage || r.stage;
+    $$("[data-rx]").forEach(inp => { const x = r.exercises[stage][num(inp.dataset.i)]; if (x) x[inp.dataset.rx] = inp.value; });
+  }
+  function openSiFlag(name) {
+    const f = siFlag(name) || { name: name || "", note: "" };
+    openSheet(`<h3>${name ? "⚠ " + esc(f.name) : "Flag a lift"}</h3><p class="muted small">For lifts that irritate your SI joint. You'll see this reminder whenever the lift comes up.</p>
+      ${name ? "" : `<label>Lift<input id="siName" list="siLifts" placeholder="Back Squat"><datalist id="siLifts">${exerciseList().filter(e => !/Throws|Mobility/.test(e.category)).map(e => `<option value="${esc(e.name)}">`).join("")}</datalist></label>`}
+      <label>Limit / note<input id="siNote" value="${esc(f.note || "")}" placeholder="Box squat to parallel only, no pain"></label>
+      <div class="row gap mt"><button class="btn primary grow" data-act="si-flag-save" data-name="${esc(name || "")}">Save</button>${siFlag(name) ? `<button class="btn ghost danger" data-act="si-flag-del" data-name="${esc(name)}">Remove flag</button>` : ""}</div>`);
+  }
+
 
   /* ---------- HISTORY ---------- */
   function renderHistory(v) {
@@ -1632,6 +1780,24 @@
       st.markUnit = $("#stMark").value; st.season = $("#stSeason").value; st.implements = { ...(st.implements || {}), discus: $("#stImpl").value.trim() || "2 kg" }; st.seasonStart = $("#stSeasonStart").value; st.theme = $("#stTheme").value; st.autoMax = $("#stAuto").checked; st.warmupSets = $("#stWarm").checked; st.periodize = $("#stPer").checked; S.block.length = num($("#stBlock").value) || 4;
       save(true); closeSheet(); render(); toast("Settings saved.");
     },
+    "rehab-open": () => { RH(); if (!S.rehab.active) { S.rehab.active = true; } save(); R.tab = "rehab"; closeSheet(); render(); window.scrollTo(0, 0); },
+    "pain-set": b => savePain(num(b.dataset.v)),
+    "rehab-check": b => { const r = RH(), l = r.log[today()] = r.log[today()] || { done: [], stage: r.stage }; const i = l.done.indexOf(b.dataset.id); i < 0 ? l.done.push(b.dataset.id) : l.done.splice(i, 1); buzz(15); save(); render(); },
+    "rehab-complete": () => { const r = RH(), l = r.log[today()] = r.log[today()] || { done: [], stage: r.stage }; l.completed = !l.completed; l.stage = r.stage; save(); render(); if (l.completed) toast(painOn(today()) ? "Rehab logged. Nice work." : "Rehab logged. Add today's pain check-in too."); },
+    "rehab-stage": b => { const r = RH(); r.stage = Math.min(3, Math.max(1, r.stage + num(b.dataset.n))); save(); render(); toast(`Stage ${r.stage}: ${STAGE_INFO[r.stage].name}`); },
+    "rehab-goto": b => { const r = RH(), n = num(b.dataset.n); if (n === r.stage) return; if (n > r.stage && rehabStatus().key !== "up" && !confirm(`The progress rules don't say you're ready for stage ${n} yet. Switch anyway?`)) return; r.stage = n; save(); render(); },
+    "rehab-edit": () => { R.rehabEditStage = RH().stage; openRehabEditor(); },
+    "rehab-edit-stage": b => { syncRehabEditor(); R.rehabEditStage = num(b.dataset.n); openRehabEditor(); },
+    "rehab-ex-add": () => { syncRehabEditor(); const r = RH(); r.exercises[R.rehabEditStage || r.stage].push({ id: uid(), name: "", dose: "2 × 10", cue: "" }); openRehabEditor(); },
+    "rehab-ex-del": b => { syncRehabEditor(); const r = RH(); r.exercises[R.rehabEditStage || r.stage].splice(num(b.dataset.i), 1); openRehabEditor(); },
+    "rehab-ex-move": b => { syncRehabEditor(); const r = RH(), list = r.exercises[R.rehabEditStage || r.stage], i = num(b.dataset.i), j = i + num(b.dataset.n); if (j < 0 || j >= list.length) return; [list[i], list[j]] = [list[j], list[i]]; openRehabEditor(); },
+    "rehab-edit-save": () => { syncRehabEditor(); const r = RH(); Object.keys(r.exercises).forEach(k => r.exercises[k] = r.exercises[k].filter(x => x.name.trim())); save(); closeSheet(); render(); toast("Rehab exercises saved."); },
+    "rehab-reset-stage": () => { const r = RH(), st = R.rehabEditStage || r.stage; if (!confirm(`Reset stage ${st} to the default exercises?`)) return; r.exercises[st] = REHAB_DEFAULT[st].map(([name, dose, cue]) => ({ id: uid(), name, dose, cue })); save(); openRehabEditor(); },
+    "rehab-toggle": () => { const r = RH(); r.active = !r.active; save(); if (!r.active) { R.tab = "throws"; toast("Rehab turned off. Your history is kept."); } render(); },
+    "si-flag-add": () => openSiFlag(""),
+    "si-flag-edit": b => openSiFlag(b.dataset.name),
+    "si-flag-save": b => { const name = (b.dataset.name || $("#siName")?.value || "").trim(); if (!name) return toast("Pick a lift."); const r = RH(); r.flags[keyOf(name)] = { name, note: $("#siNote")?.value.trim() || "" }; save(); closeSheet(); render(); toast(`⚠ ${name} flagged.`); },
+    "si-flag-del": b => { const r = RH(); delete r.flags[keyOf(b.dataset.name)]; save(); closeSheet(); render(); },
     "coach-import": () => toast("Coach PDF import is coming in the next update."),
     "export": exportJSON, "export-csv": exportCSV, "install-help": installHelp,
     "install-now": async () => { if (!R.deferredPrompt) return; R.deferredPrompt.prompt(); await R.deferredPrompt.userChoice; R.deferredPrompt = null; closeSheet(); },

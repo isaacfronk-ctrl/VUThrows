@@ -501,3 +501,35 @@ button.card.ev-card { display: block !important; text-align: left; }
 .day-block.throws { border-left-color: var(--throws); }
 .dots { display: flex; gap: 3px; justify-content: center; min-height: 6px; }
 .dots i { width: 6px; height: 6px; border-radius: 50%; display: block; }
+
+/* ---------- SI rehab (13.1) ---------- */
+.disclaimer { font-size: 13px; line-height: 1.4; color: var(--muted); padding: 10px 12px; margin-bottom: 12px; border-radius: 12px; border: 1px dashed var(--line); background: var(--surface2); }
+.pain-scale { display: grid; grid-template-columns: repeat(11, 1fr); gap: 4px; margin-top: 10px; }
+.pain-scale button { height: 40px; border-radius: 10px; font-weight: 800; font-size: 15px; background: var(--surface2); color: var(--text); border: 2px solid transparent; }
+.pain-scale button.p0, .pain-scale button.p1, .pain-scale button.p2 { --pc: var(--good); }
+.pain-scale button.p3, .pain-scale button.p4 { --pc: var(--ok); }
+.pain-scale button.p5, .pain-scale button.p6 { --pc: var(--warn); }
+.pain-scale button.p7, .pain-scale button.p8, .pain-scale button.p9, .pain-scale button.p10 { --pc: var(--bad); }
+.pain-scale button { box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--pc) 70%, transparent); }
+.pain-scale button.on { background: var(--pc); color: #fff; border-color: var(--pc); box-shadow: none; }
+.pain-trend { display: flex; align-items: flex-end; gap: 4px; height: 64px; margin: 16px 0 4px; padding: 0 2px; }
+.pain-trend i { flex: 1; border-radius: 4px 4px 0 0; background: var(--good); }
+.pain-trend i.mid { background: var(--warn); } .pain-trend i.hi { background: var(--bad); } .pain-trend i.none { background: var(--line); }
+.tip-card.info { }
+.tip-card.bad { background: color-mix(in srgb, var(--bad) 14%, var(--surface)); border-color: color-mix(in srgb, var(--bad) 40%, var(--line)); }
+.tip-card.bad b { color: var(--bad); }
+.stages { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0 8px; }
+.stage { display: grid; justify-items: center; gap: 2px; padding: 10px 6px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); color: var(--muted); font-size: 12px; text-align: center; }
+.stage b { font-size: 18px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--surface2); color: var(--text); }
+.stage.past b { background: color-mix(in srgb, var(--good) 22%, transparent); color: var(--good); }
+.stage.on { border-color: var(--good); color: var(--text); background: color-mix(in srgb, var(--good) 10%, var(--surface)); }
+.stage.on b { background: var(--good); color: #fff; }
+.card.rehab-card { display: flex; align-items: center; gap: 12px; text-align: left; border-left: 4px solid var(--good); }
+.card.rehab-card.warn { border-left-color: var(--warn); } .card.rehab-card.bad { border-left-color: var(--bad); } .card.rehab-card.info { border-left-color: var(--ok); }
+.card.rehab-card b { display: block; margin: 2px 0; }
+.rehab-ex { text-align: left; align-items: flex-start; justify-content: flex-start; }
+.rcheck { flex: none; width: 26px; height: 26px; margin-top: 1px; border-radius: 8px; border: 2px solid var(--line); display: grid; place-items: center; font-weight: 800; color: #fff; }
+.rehab-ex.done .rcheck { background: var(--good); border-color: var(--good); }
+.rehab-ex.done b { color: var(--muted); text-decoration: line-through; }
+.siflag { margin: 8px 0; padding: 8px 12px; border-radius: 12px; font-size: 14px; font-weight: 600; color: var(--warn); background: color-mix(in srgb, var(--warn) 13%, var(--surface)); border: 1px solid color-mix(in srgb, var(--warn) 35%, var(--line)); }
+.si-mini { font-style: normal; font-size: 11px; font-weight: 800; color: var(--warn); }
