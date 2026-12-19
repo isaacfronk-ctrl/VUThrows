@@ -56,9 +56,19 @@
     M = null;
     L.openSheet(`<div class="eyebrow">COACH'S PROGRAM</div><h3>Import a workout PDF</h3>
       <p class="muted small">Pick the PDF your coach sent (from Files, Mail or Messages: save it to Files first). LiftLog reads the table, shows you what it found to check, then puts each day on your calendar with the coach's sets, reps and weights.</p>
+      <div id="coachPresets"></div>
       <label class="btn primary full filebtn">Choose PDF<input type="file" id="coachPdf" accept="application/pdf,.pdf"></label>
       <div id="coachStatus" class="muted small mt"></div>
       <p class="muted small mt">Blank weight boxes on the sheet get LiftLog's suggestion from what you lifted last time. Works offline after the first import.</p>`);
+    // Sheets Claude has already turned into workouts (from screenshots) show up here as one tap.
+    fetch("./coach/index.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : []).then(list => {
+      const el = $("#coachPresets"); if (!el || !Array.isArray(list) || !list.length) return;
+      el.innerHTML = `<div class="eyebrow mt">READY TO ADD</div>${list.slice().reverse().map(x => `<button class="card checkin" data-act="coach-preset" data-file="${esc(x.file)}"><div><h3>${esc(x.title)}</h3><p class="muted">${esc(x.note || "")}</p></div><span class="chev">›</span></button>`).join("")}<div class="eyebrow mt">OR FROM A PDF</div>`;
+    }).catch(() => { });
+  }
+  async function loadPreset(file) {
+    try { const res = await (await fetch("./" + file.replace(/^\.?\//, ""), { cache: "no-cache" })).json(); startReview(res, res.title || file); }
+    catch (e) { L.toast("Couldn't load that sheet. Check your connection and try again."); }
   }
 
   async function readFile(file) {
@@ -68,13 +78,13 @@
       const buf = new Uint8Array(await file.arrayBuffer());
       if (String.fromCharCode(...buf.slice(0, 5)) !== "%PDF-") throw Object.assign(new Error("not a pdf"), { code: "notpdf" });
       const res = await X.readPdf(buf);
-      if (res.charCount < 15) throw Object.assign(new Error("no text"), { code: "scan" });
+      if (res.charCount < 15) throw Object.assign(new Error("no text"), { code: "scan", detail: `${res.pages} page${res.pages === 1 ? "" : "s"}, ${res.charCount} characters` });
       if (!res.weeks.length) throw Object.assign(new Error("no table"), { code: "empty", res });
       startReview(res, file.name);
     } catch (e) {
       console.error(e);
       const msg = e.code === "notpdf" ? "That file isn't a PDF."
-        : e.code === "scan" ? "This PDF is a picture of the sheet (a scan or photo), so there's no text in it to read. Ask your coach for the original PDF export."
+        : e.code === "scan" ? `This PDF has no readable text (${e.detail}). It's probably a picture of the sheet. Send Claude a screenshot and it can be added for you as a one-tap sheet.`
         : e.code === "empty" ? "I couldn't find a workout table in this PDF. Send it to Claude so the importer can learn this layout."
         : /import|fetch|module|load/i.test(String(e.message)) ? "The PDF reader didn't load. Connect to the internet once and try again."
         : "Something went wrong reading that PDF.";
@@ -90,7 +100,7 @@
     const weeks = res.weeks.map(w => ({
       label: w.label,
       days: w.days.map(d => ({
-        label: d.label, weekday: d.weekday, index: d.index, on: true,
+        label: d.label, weekday: d.weekday, index: d.index, on: d.on !== false, date: d.date || "",
         items: d.items.map(it => {
           const hit = X.matchExercise(it.name, lib);
           const scheme = it.sets.map(s => ({ reps: s.reps, pct: s.pct, weight: s.weight }));
@@ -212,7 +222,8 @@
     "coach-import": openImport,
     "coach-week": b => { syncReview(); M.wi = num(b.dataset.i); renderReview(); },
     "coach-it-toggle": b => { syncReview(); const it = M.weeks[M.wi].days[num(b.dataset.d)].items[num(b.dataset.i)]; it.on = !it.on; renderReview(); },
-    "coach-save": save
+    "coach-save": save,
+    "coach-preset": b => loadPreset(b.dataset.file)
   });
   document.addEventListener("change", e => {
     if (e.target.id === "coachPdf" && e.target.files[0]) readFile(e.target.files[0]);
