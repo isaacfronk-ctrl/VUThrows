@@ -25,7 +25,7 @@
 
   // Styles for the review screen (kept here so this add-on stays in one file).
   const css = document.createElement("style");
-  css.textContent = `.coach-day{margin-top:12px}.coach-day.off{opacity:.5}.coach-day .toggle{margin-top:0;font-size:13px}
+  css.textContent = `.coach-day{margin-top:12px}.coach-day.off{opacity:.5}.coach-day .toggle{margin-top:0;font-size:13px}.coach-date{width:auto;font-size:16px;padding:4px 8px;margin-left:6px}
     .coach-it{padding:8px 0;border-top:1px solid var(--line,rgba(127,127,127,.2))}.coach-it:first-of-type{border-top:0}.coach-it.off{opacity:.4}
     .coach-it .eyebrow{margin:6px 0 2px}.coach-it input{width:100%;font-size:16px;padding:8px 12px;min-height:0}.coach-it .coach-sets{margin-top:6px;font-variant-numeric:tabular-nums}
     .badtxt{color:var(--bad,#f87171);font-weight:600}`;
@@ -34,11 +34,13 @@
   function libNames() { return L.exerciseList().map(e => e.name); }
   function mondayOf(date) { const d = pd(date).getDay(); return addDays(date, d === 0 ? 1 : 1 - d); }
   function dateFor(wi, day) {
+    if (day.date) return day.date;
     const wd = day.weekday ?? [1, 3, 5, 2, 4, 6, 0][(day.index || 1) - 1] ?? 1;
     return addDays(M.start, wi * 7 + (wd === 0 ? 6 : wd - 1));
   }
   function guessEquipment(name) {
     const t = name.toLowerCase();
+    if (/\b(bike|erg|airdyne|assault|treadmill|sprint|run|jog|rower)\b/.test(t)) return "Cardio";
     if (/\b(db|dumbbell)/.test(t)) return "Dumbbell";
     if (/\b(kb|kettlebell)/.test(t)) return "Kettlebell";
     if (/\b(mb|med(icine)? ball)/.test(t)) return "Medicine Ball";
@@ -98,7 +100,7 @@
         })
       }))
     }));
-    M = { res, fileName, weeks, wi: 0, start: mondayOf(L.today()), maxes, saveMaxes: true, clearOthers: true };
+    M = { res, fileName, weeks, wi: 0, start: mondayOf(L.today()), maxes, saveMaxes: true, clearOthers: res.weeks.some(w => w.days.some(d => d.weekday != null)) };
     renderReview();
   }
 
@@ -108,7 +110,7 @@
     const tms = M.maxes.filter(m => m.lift);
     const others = M.maxes.filter(m => !m.lift);
     const days = w.days.map((d, di) => `<div class="card coach-day ${d.on ? "" : "off"}">
-        <div class="row between"><div><b>${esc(d.label)}</b> <span class="muted small">${esc(fmtDate(dateFor(M.wi, d)))}</span></div>
+        <div class="row between"><div><b>${esc(d.label)}</b> <input type="date" class="coach-date" data-ci="date" data-d="${di}" value="${dateFor(M.wi, d)}" aria-label="Date"></div>
         <label class="toggle small"><input type="checkbox" data-ci="day" data-d="${di}" ${d.on ? "checked" : ""}> Add</label></div>
         ${d.items.map((it, ii) => `<div class="coach-it ${it.on ? "" : "off"}">
           ${ii === 0 || d.items[ii - 1].section !== it.section ? `<div class="eyebrow mt">${esc(it.section || "")}</div>` : ""}
@@ -141,6 +143,7 @@
     $$("[data-ci]").forEach(el => {
       const d = w.days[num(el.dataset.d)]; if (!d) return;
       if (el.dataset.ci === "day") { d.on = el.checked; return; }
+      if (el.dataset.ci === "date") { if (el.value && el.value !== dateFor(M.wi, d)) d.date = el.value; return; }
       const it = d.items[num(el.dataset.i)]; if (!it) return;
       if (el.dataset.ci === "name") it.name = el.value.trim() || it.coachName;
       if (el.dataset.ci === "sets") { const sc = X.parseScheme(el.value); if (sc.length) it.scheme = sc; }
@@ -214,7 +217,7 @@
   document.addEventListener("change", e => {
     if (e.target.id === "coachPdf" && e.target.files[0]) readFile(e.target.files[0]);
     if (e.target.id === "coachStart" && M) { syncReview(); renderReview(); }
-    if (e.target.dataset?.ci === "day" && M) { syncReview(); renderReview(); }
+    if ((e.target.dataset?.ci === "day" || e.target.dataset?.ci === "date") && M) { syncReview(); renderReview(); }
   });
   // Warm the PDF reader into the offline cache once the app is idle.
   setTimeout(() => { if (navigator.onLine) fetch("./vendor/pdfjs/pdf.worker.min.mjs").catch(() => { }); }, 8000);

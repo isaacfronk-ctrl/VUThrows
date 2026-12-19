@@ -311,9 +311,10 @@
   }
 
   /* ---------- side-by-side day panels (MON | WED | FRI, each with WEEK 1..n and REP | WT) ---------- */
-  const DAYCELL_RE = /^(sun|mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?)(day)?\.?$/i;
+  const DAYCELL_RE = /^(?:(sun|mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?)(day)?\.?|day\s*#?\s*\d{1,2})$/i;
   const SECTION_RE = /^(movement prep(aration)?|warm[- ]?up|block\s*\d+|core|finisher|conditioning|accessor(y|ies)|cool[- ]?down|mobility|prehab|power|strength|plyos?|plyometrics)$/i;
   const SETROW_RE = /^x\s*(\d+(?:-\d+)?)\s*(e|ea|\/e|\/side|es)?$/i;
+  const ROUNDS_RE = /^(\d+)\s*(rounds?|rds?|circuits?|sets?)$/i;
   const median = a => { const s = a.slice().sort((x, y) => x - y); return s[Math.floor(s.length / 2)] || 0; };
 
   // One cell of a coach sheet: "3x3/e", "2x20s", "2x10y", "3x5x3s", "3xD/B", "2x25s/e" → {sets, reps, each, hold}
@@ -395,12 +396,13 @@
         const nameItems = pg.items.filter(it => it.s.trim() && it.x >= p.left - 1 && it.x + it.w / 2 < p.nameEnd && it.y < hr.y - h);
         const hn = median(nameItems.map(it => it.h || h)) || h;
         // walk sections
-        const sections = []; let sec = { title: "", note: "", rir: [], lines: [] }; sections.push(sec);
+        const sections = []; let sec = { title: "", note: "", rir: [], rounds: [], lines: [] }; sections.push(sec);
         lines.forEach(l => {
           if (/^(exercise|exercises)?\s*((rep|reps|wt|weight)\s*)+$/i.test(l.text) || /^exercise$/i.test(l.text)) return;
-          if (SECTION_RE.test(l.text)) { sec = { title: l.text, note: "", rir: [], lines: [] }; sections.push(sec); return; }
+          if (SECTION_RE.test(l.text)) { sec = { title: l.text, note: "", rir: [], rounds: [], lines: [] }; sections.push(sec); return; }
           if (/^warm[- ]?up\s*:/i.test(l.text)) { sec.note = l.text; return; }
           if (!l.name && l.wk.some(w => /^(rir|rpe)\b/i.test(w.all)) && l.wk.every(w => !w.all || /^(rir|rpe)\b/i.test(w.all))) { sec.rir = l.wk.map(w => w.all); return; }
+          if (!l.name && l.wk.some(w => ROUNDS_RE.test(w.all)) && l.wk.every(w => !w.all || ROUNDS_RE.test(w.all))) { sec.rounds = l.wk.map(w => { const m = w.all.match(ROUNDS_RE); return m ? n(m[1]) : 0; }); return; }
           sec.lines.push(l);
         });
         sections.forEach((s, si) => {
@@ -462,6 +464,11 @@
     if (!cells.length) return null;
     const sets = []; const notes = []; let wtAll = "", each = false;
     cells.forEach(c => {
+      const par = c.all.match(/\(([^)]*)\)/);
+      if (par) { notes.push(/^\d+\s*s(ec)?$/i.test(par[1].trim()) ? `${par[1].trim()} tempo` : par[1].trim()); c = { rep: c.rep.replace(/\(.*?\)/, "").trim(), wt: c.wt.replace(/\(.*?\)/, "").trim(), all: c.all.replace(/\(.*?\)/, "").trim() }; }
+      const single = c.all.match(/^(\d+(?:-\d+)?)\s*(cal|cals|calories|m|yd|yds|sec|s|min|ft)$/i);
+      if (single) { const u = single[2].toLowerCase(); sets.push({ reps: `${single[1]} ${/^cal/.test(u) ? "cal" : /^s/.test(u) ? "sec" : /^yd/.test(u) ? "yd" : u}`, pct: "", weight: "" }); return; }
+      if (!c.rep && SETROW_RE.test(c.wt)) c = { rep: c.wt, wt: "", all: c.all };
       const sr = c.rep.match(SETROW_RE);
       if (sr) { if (sr[2]) each = true; const wv = c.wt.match(/^\d+(\.\d+)?/); sets.push({ reps: sr[1], pct: "", weight: wv ? n(wv[0]) : "" }); if (c.wt && !/^\d+(\.\d+)?$/.test(c.wt)) notes.push(c.wt); return; }
       const wm = c.all.match(/^(?:wt|weight|load)\s*:?\s*(.*)$/i);
@@ -478,6 +485,8 @@
       if (!v || /[-–]|ea|\+|[a-z]/i.test(wtAll)) notes.push(`Wt: ${wtAll}`);
     }
     if (!sets.length) sets.push({ reps: "", pct: "", weight: "" });
+    const rounds = (sec.rounds || [])[j];
+    if (rounds > 1 && sets.length === 1) { while (sets.length < rounds) sets.push({ ...sets[0] }); notes.unshift(`${rounds} rounds`); }
     const rir = sec.rir[j] || "";
     if (rir) notes.unshift(rir.toUpperCase().replace(/\s+/, " "));
     if (each) notes.push("each side");
