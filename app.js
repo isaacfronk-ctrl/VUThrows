@@ -5,7 +5,7 @@
   const D = window.LL_DATA;
   const KEY = "liftlog_v12";
   const OLD_KEYS = ["liftlog_v2_data", "liftlog_data_v1"];
-  const VERSION = "13.2.0";
+  const VERSION = "13.2.1";
 
   /* ---------- small utilities ---------- */
   const $ = (s, r = document) => r.querySelector(s);
@@ -85,6 +85,27 @@
       st.version = 13; setTimeout(() => toast("New discus plan set: lifts Mon/Wed/Fri, throws Tue/Thu + light Mon + optional Sat.", 5000), 800);
     }
     return st;
+  }
+  // Finds data an older LiftLog left in this app's storage and adds what's missing (keeps everything already here).
+  function recoverOld() {
+    const found = OLD_KEYS.map(k => ({ k, raw: localStorage.getItem(k) })).filter(x => x.raw);
+    if (!found.length) return toast("No old LiftLog data in this copy of the app. Try the other one (Safari vs Home Screen icon), or import a backup file.", 6000);
+    const keep = S; let ns = 0, nm = 0, nw = 0;
+    try {
+      found.forEach(({ raw }) => {
+        const old = migrateOld(JSON.parse(raw)); S = keep;
+        const ids = new Set(S.sessions.map(x => x.id));
+        old.sessions.forEach(x => { if (!ids.has(x.id)) { S.sessions.push(x); ns++; } });
+        Object.entries(old.maxes).forEach(([k, m]) => { if (!S.maxes[k]) { S.maxes[k] = m; nm++; } });
+        old.custom.workouts.forEach(w => { if (!S.custom.workouts.some(x => x.id === w.id)) { S.custom.workouts.push(w); nw++; } });
+        old.custom.exercises.forEach(e => { if (!S.custom.exercises.some(x => keyOf(x.name) === keyOf(e.name))) S.custom.exercises.push(e); });
+        old.goals.forEach(g => { if (!S.goals.some(x => x.id === g.id)) S.goals.push(g); });
+        Object.entries(old.readiness).forEach(([d, r]) => { if (!S.readiness[d]) S.readiness[d] = r; });
+      });
+    } catch (e) { S = keep; console.error(e); return toast("Couldn't read the old data."); }
+    S.sessions.sort((a, b) => (b.date + (b.finishedAt || "")).localeCompare(a.date + (a.finishedAt || "")));
+    save(true); closeSheet(); render();
+    toast(ns + nm + nw ? `Recovered ${ns} sessions, ${nm} maxes and ${nw} workouts from your old LiftLog.` : "Your old LiftLog data is already here.", 6000);
   }
   let saveTimer = null;
   function save(now = false) {
@@ -1624,7 +1645,7 @@
       <button class="btn primary full mt" data-act="save-settings">Save settings</button>
       <h4 class="section">Your data</h4>
       <p class="muted small">Everything is stored on this device. ${S.sessions.length} sessions, ${Object.keys(S.maxes).length} maxes.${S.migratedFrom ? " Imported from your old LiftLog." : ""}</p>
-      <div class="stack"><button class="btn ghost" data-act="export">Export backup (.json)</button><button class="btn ghost" data-act="export-csv">Export sets as spreadsheet (.csv)</button><label class="btn ghost filebtn">Import backup (new or old LiftLog)<input type="file" id="importFile" accept=".json,application/json"></label><button class="btn ghost" data-act="add-exercise">Add a custom exercise</button><button class="btn ghost" data-act="install-help">How to install on your phone</button><button class="btn ghost danger" data-act="reset-all">Erase everything</button></div>
+      <div class="stack"><button class="btn ghost" data-act="export">Export backup (.json)</button><button class="btn ghost" data-act="export-csv">Export sets as spreadsheet (.csv)</button><button class="btn ghost" data-act="recover-old">Recover old LiftLog (V11) data</button><label class="btn ghost filebtn">Import backup (new or old LiftLog)<input type="file" id="importFile" accept=".json,application/json"></label><button class="btn ghost" data-act="add-exercise">Add a custom exercise</button><button class="btn ghost" data-act="install-help">How to install on your phone</button><button class="btn ghost danger" data-act="reset-all">Erase everything</button></div>
       <p class="muted small center mt">LiftLog ${VERSION}</p>`);
   }
   function download(name, text, type) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
@@ -1798,6 +1819,7 @@
     "si-flag-edit": b => openSiFlag(b.dataset.name),
     "si-flag-save": b => { const name = (b.dataset.name || $("#siName")?.value || "").trim(); if (!name) return toast("Pick a lift."); const r = RH(); r.flags[keyOf(name)] = { name, note: $("#siNote")?.value.trim() || "" }; save(); closeSheet(); render(); toast(`⚠ ${name} flagged.`); },
     "si-flag-del": b => { const r = RH(); delete r.flags[keyOf(b.dataset.name)]; save(); closeSheet(); render(); },
+    "recover-old": recoverOld,
     "coach-import": () => toast("Coach PDF import is coming in the next update."),
     "export": exportJSON, "export-csv": exportCSV, "install-help": installHelp,
     "install-now": async () => { if (!R.deferredPrompt) return; R.deferredPrompt.prompt(); await R.deferredPrompt.userChoice; R.deferredPrompt = null; closeSheet(); },
