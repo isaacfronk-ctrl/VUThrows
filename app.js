@@ -5,7 +5,7 @@
   const D = window.LL_DATA;
   const KEY = "liftlog_v12";
   const OLD_KEYS = ["liftlog_v2_data", "liftlog_data_v1"];
-  const VERSION = "13.2.4";
+  const VERSION = "13.3";
 
   /* ---------- small utilities ---------- */
   const $ = (s, r = document) => r.querySelector(s);
@@ -446,6 +446,7 @@
   function render() {
     exIndex = null;
     document.documentElement.dataset.theme = S.settings.theme;
+    $('meta[name="theme-color"]').content = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
     $$("#tabbar button").forEach(b => b.classList.toggle("active", b.dataset.tab === R.tab || (b.dataset.tab === "lifts" && ["today", "workouts"].includes(R.tab)) || (b.dataset.tab === "throws" && R.tab === "rehab")));
     const v = $("#view");
     ({ throws: renderThrows, calendar: renderCalendar, lifts: renderToday, today: renderToday, workouts: renderWorkouts, progress: renderProgress, history: renderProfile, rehab: renderRehab })[R.tab](v);
@@ -1634,7 +1635,7 @@
     openSheet(`<h3>Settings</h3>
       <label>Your first name<input id="stName" value="${esc(st.name)}" placeholder="Optional"></label>
       <div class="grid3"><label>Units<select id="stUnit"><option value="lb" ${st.unit === "lb" ? "selected" : ""}>lb</option><option value="kg" ${st.unit === "kg" ? "selected" : ""}>kg</option></select></label><label>Round to<select id="stRound">${(st.unit === "kg" ? [1, 1.25, 2.5, 5] : [2.5, 5, 10]).map(n => `<option ${num(st.rounding) === n ? "selected" : ""}>${n}</option>`).join("")}</select></label><label>Rest (sec)<input id="stRest" type="number" value="${st.rest}"></label></div>
-      <div class="grid3"><label>Throw marks<select id="stMark"><option value="ft" ${st.markUnit === "ft" ? "selected" : ""}>feet</option><option value="m" ${st.markUnit === "m" ? "selected" : ""}>meters</option></select></label><label>Theme<select id="stTheme"><option value="dark" ${st.theme === "dark" ? "selected" : ""}>Dark</option><option value="light" ${st.theme === "light" ? "selected" : ""}>Light</option></select></label><label>Block length<select id="stBlock">${[3, 4].map(n => `<option ${S.block.length === n ? "selected" : ""} value="${n}">${n} weeks</option>`).join("")}</select></label></div>
+      <div class="grid3"><label>Throw marks<select id="stMark"><option value="ft" ${st.markUnit === "ft" ? "selected" : ""}>feet</option><option value="m" ${st.markUnit === "m" ? "selected" : ""}>meters</option></select></label><label>Theme<select id="stTheme">${[["dark", "Dark"], ["light", "Light"], ["bears", "Bears"], ["valpo", "Valpo"]].map(([v, l]) => `<option value="${v}" ${st.theme === v ? "selected" : ""}>${l}</option>`).join("")}</select></label><label>Block length<select id="stBlock">${[3, 4].map(n => `<option ${S.block.length === n ? "selected" : ""} value="${n}">${n} weeks</option>`).join("")}</select></label></div>
       <h4 class="section">Discus</h4>
       <div class="grid3"><label>Season<select id="stSeason">${[["auto", `Auto (${SEASON_LABEL[(() => { const m = pd(today()).getMonth() + 1; return m === 12 || m <= 2 ? "indoor" : m <= 6 ? "outdoor" : "offseason"; })()]})`], ["indoor", "Indoor"], ["outdoor", "Outdoor"], ["offseason", "Off-season"]].map(([v, l]) => `<option value="${v}" ${(st.season || "auto") === v ? "selected" : ""}>${l}</option>`).join("")}</select></label><label>Competition disc<input id="stImpl" value="${esc((st.implements || {}).discus || "2 kg")}"></label><label>Season start<input type="date" id="stSeasonStart" value="${esc(st.seasonStart || "")}"></label></div>
       <p class="muted small">Heavy and light discs in your plans are a quarter kilo either side of the competition disc. Leave season start blank to use the default dates.</p>
