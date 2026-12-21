@@ -5,7 +5,7 @@
   const D = window.LL_DATA;
   const KEY = "liftlog_v12";
   const OLD_KEYS = ["liftlog_v2_data", "liftlog_data_v1"];
-  const VERSION = "13.2.3";
+  const VERSION = "13.2.4";
 
   /* ---------- small utilities ---------- */
   const $ = (s, r = document) => r.querySelector(s);

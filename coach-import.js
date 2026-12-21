@@ -17,7 +17,7 @@
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   // Training-max labels used on coach sheets → the LiftLog exercise they belong to.
-  const MAX_LABELS = { cl: "Power Clean", clean: "Power Clean", pc: "Power Clean", bsq: "Back Squat", sq: "Back Squat", squat: "Back Squat", bs: "Back Squat", ben: "Bench Press", bench: "Bench Press", bp: "Bench Press", fsq: "Front Squat", fs: "Front Squat", dl: "Deadlift", dead: "Deadlift", sn: "Power Snatch", snatch: "Power Snatch", ohp: "Overhead Press", jerk: "Push Jerk", tbdl: "Trap Bar Deadlift", hpc: "Hang Power Clean" };
+  const MAX_LABELS = { cl: "Power Clean", clean: "Power Clean", pc: "Power Clean", bsq: "Back Squat", sq: "Back Squat", squat: "Back Squat", bs: "Back Squat", ben: "Bench Press", be: "Bench Press", bench: "Bench Press", bp: "Bench Press", fsq: "Front Squat", fs: "Front Squat", dl: "Deadlift", dead: "Deadlift", sn: "Power Snatch", snatch: "Power Snatch", ohp: "Overhead Press", jerk: "Push Jerk", tbdl: "Trap Bar Deadlift", hpc: "Hang Power Clean" };
   const TM_WORD = { "Power Clean": /\bclean\b/i, "Back Squat": /\bsquat\b/i, "Bench Press": /\bbench\b/i, "Front Squat": /\bfront squat\b/i, "Deadlift": /\bdeadlift\b/i, "Power Snatch": /\bsnatch\b/i, "Overhead Press": /\b(overhead|military) press\b/i, "Push Jerk": /\bjerk\b/i, "Trap Bar Deadlift": /\btrap bar\b/i, "Hang Power Clean": /\bhang\b.*\bclean\b/i };
   const BODYWEIGHT_RE = /\b(stretch|iso|mobility|rotation|hang|plank|clock|bridge|walk|pogo|jump|hop|bound|skater|tap|ir|er|t-spine|90\/90|dead bug|bird dog|activation|band|carry)\b/i;
 
@@ -35,7 +35,10 @@
   function mondayOf(date) { const d = pd(date).getDay(); return addDays(date, d === 0 ? 1 : 1 - d); }
   function dateFor(wi, day) {
     if (day.date) return day.date;
-    const wd = day.weekday ?? [1, 3, 5, 2, 4, 6, 0][(day.index || 1) - 1] ?? 1;
+    const count = M.weeks[wi]?.days.length || 3;
+    const pattern = { 1: [1], 2: [1, 4], 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 4, 5], 6: [1, 2, 3, 4, 5, 6] }[count] || [1, 2, 3, 4, 5, 6, 0];
+    const pos = M.weeks[wi] ? M.weeks[wi].days.indexOf(day) : (day.index || 1) - 1;
+    const wd = day.weekday ?? pattern[pos >= 0 ? pos : (day.index || 1) - 1] ?? 1;
     return addDays(M.start, wi * 7 + (wd === 0 ? 6 : wd - 1));
   }
   function guessEquipment(name) {
@@ -106,7 +109,7 @@
           const scheme = it.sets.map(s => ({ reps: s.reps, pct: s.pct, weight: s.weight }));
           // Which training max a lift belongs to, so we can show "% of max" beside coach weights.
           const tm = tms.find(m => (TM_WORD[m.lift] || /^$/).test(it.name));
-          return { on: true, name: hit ? hit.name : it.name, coachName: it.name, scheme, notes: it.notes || "", section: it.section || it.group || "", sectionNote: it.sectionNote || "", rest: it.rest || 0, tm };
+          return { on: true, name: it.name, coachName: it.name, libName: hit ? hit.name : "", scheme, notes: it.notes || "", section: it.section || it.group || "", sectionNote: it.sectionNote || "", rest: it.rest || 0, tm };
         })
       }))
     }));

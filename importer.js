@@ -44,7 +44,7 @@
         if (last && gap < h * 0.7) {
           last.text += (gap > h * 0.12 && !/\s$/.test(last.text) && !/^\s/.test(it.s) ? " " : "") + it.s;
           last.x1 = Math.max(last.x1, it.x + it.w);
-        } else cells.push({ text: it.s, x0: it.x, x1: it.x + (it.w || it.s.length * h * 0.5), y: it.y });
+        } else cells.push({ text: it.s, x0: it.x, x1: it.x + (it.w || it.s.length * h * 0.5), y: it.y, f: it.f || "" });
       });
       cells.forEach(c => c.text = c.text.replace(/\s+/g, " ").trim());
       return { y: l.y, cells: cells.filter(c => c.text) };
@@ -312,7 +312,7 @@
 
   /* ---------- side-by-side day panels (MON | WED | FRI, each with WEEK 1..n and REP | WT) ---------- */
   const DAYCELL_RE = /^(?:(sun|mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?)(day)?\.?|day\s*#?\s*\d{1,2})$/i;
-  const SECTION_RE = /^(movement prep(aration)?|warm[- ]?up|block\s*\d+|core|finisher|conditioning|accessor(y|ies)|cool[- ]?down|mobility|prehab|power|strength|plyos?|plyometrics)$/i;
+  const SECTION_RE = /^(movement prep(aration)?|warm[- ]?up|block\s*\d+|core|finisher|conditioning|accessor(y|ies)|cool[- ]?down|mobility|prehab|power|strength|plyos?|plyometrics|[a-z ]*work @ end|[a-z ]*@ end)$/i;
   const SETROW_RE = /^x\s*(\d+(?:-\d+)?)\s*(e|ea|\/e|\/side|es)?$/i;
   const ROUNDS_RE = /^(\d+)\s*(rounds?|rds?|circuits?|sets?)$/i;
   const median = a => { const s = a.slice().sort((x, y) => x - y); return s[Math.floor(s.length / 2)] || 0; };
@@ -329,7 +329,7 @@
   }
 
   function parsePanels(pages) {
-    let found = null;
+    let found = null, maxesDone = false, athlete = "";
     const weeksOut = [];
     const maxes = []; let phase = "", cycle = "";
     const skipped = [];
@@ -342,7 +342,7 @@
         r.cells.forEach((c, ci) => {
           if (/^phase$/i.test(c.text) && r.cells[ci + 1]) phase = r.cells[ci + 1].text;
           if (/^cycle$/i.test(c.text) && r.cells[ci + 1]) cycle = r.cells[ci + 1].text;
-          if (/training\s*max|^1rm$|^max(es)?$/i.test(c.text)) {
+          if (/training\s*max|^1rm$|^max(es)?$/i.test(c.text) && !maxesDone) {
             const nums = r.cells.filter(x => x.x0 > c.x0 && /^\d+(\.\d+)?$/.test(x.text));
             const above = rows.slice(Math.max(0, ri - 3), ri).reverse().find(rr => rr.cells.some(x => x.x0 > c.x0 && /^[A-Za-z]{1,6}$/.test(x.text)));
             nums.forEach(nc => {
@@ -352,6 +352,17 @@
           }
         });
       });
+      // Max boxes with no "Training max" label: a row of short labels (BW CL BSQ …) right above a row of numbers.
+      if (!maxesDone && !maxes.length) rows.forEach((r, ri) => {
+        const nums = r.cells.filter(c => /^\d+(\.\d+)?$/.test(c.text));
+        if (maxes.length || nums.length < 3) return;
+        const above = rows.slice(Math.max(0, ri - 3), ri).reverse().find(rr => rr.cells.filter(c => /^[A-Z]{1,5}$/.test(c.text)).length >= 3);
+        if (!above) return;
+        const labs = above.cells.filter(c => /^[A-Z]{1,5}$/.test(c.text));
+        nums.forEach(nc => { const lab = labs.slice().sort((a, b) => Math.abs(center(a) - center(nc)) - Math.abs(center(b) - center(nc)))[0]; if (lab && Math.abs(center(lab) - center(nc)) < h * 2 && !maxes.some(m => m.label === lab.text)) maxes.push({ label: lab.text, value: n(nc.text) }); });
+      });
+      if (maxes.length) maxesDone = true;
+      if (!athlete) { const a = rows.slice(0, 8).flatMap(r => r.cells).find(c => /^[A-Z][A-Za-z'\-]+,\s*[A-Z][A-Za-z'\-]+$/.test(c.text)); if (a) athlete = a.text.split(",")[1].trim(); }
       // the panel header row
       const hi = rows.findIndex(r => r.cells.filter(c => DAYCELL_RE.test(c.text)).length >= 1 && r.cells.filter(c => WEEK_RE.test(c.text)).length >= 2);
       if (hi < 0) return;
@@ -368,7 +379,7 @@
         const hw = cs.length > 1 ? (cs[cs.length - 1] - cs[0]) / (cs.length - 1) / 2 : (h * 4);
         p.weeks.forEach((w, j) => { w.lo = j ? (cs[j - 1] + cs[j]) / 2 : cs[0] - hw; w.hi = j < cs.length - 1 ? (cs[j] + cs[j + 1]) / 2 : cs[j] + hw; w.split = w.c; });
         p.nameEnd = p.weeks[0].lo;
-        p.left = i ? (panels[i - 1].weeks[panels[i - 1].weeks.length - 1].hi + p.d.x0) / 2 : -Infinity;
+        p.left = i ? panels[i - 1].weeks[panels[i - 1].weeks.length - 1].hi : -Infinity;
       });
       panels.forEach((p, i) => { p.right = panels[i + 1] ? panels[i + 1].left : Infinity; });
       // REP | WT sub-headers sharpen the split inside each week column
@@ -382,16 +393,20 @@
       panels.forEach(p => {
         // lines of this panel, top to bottom
         const lines = rows.slice(hi + 1).map(r => {
-          const cells = r.cells.filter(c => center(c) >= p.left && center(c) < p.right);
+          const cells = r.cells.filter(c => (center(c) >= p.left && center(c) < p.right) || (/^(or|and|&)$/i.test(c.text) && center(c) >= p.left - 12 && center(c) < p.left));
+          cells.forEach(c => { if (center(c) < p.left) c.x0 = c.x1 = p.left + 1; });
           if (!cells.length) return null;
-          const nameCells = cells.filter(c => center(c) < p.nameEnd);
+          const spill = c => /^\d+(\.\d+)?\s*s(ec)?\s+(on|off)$/i.test(c.text) || /^(wt|weight)\s*:/i.test(c.text) || coachCell(c.text) || SETROW_RE.test(c.text);
+          const nameCells = cells.filter(c => center(c) < p.nameEnd && !spill(c));
+          const spilled = cells.filter(c => center(c) < p.nameEnd && spill(c));
+          const nameFont = nameCells[0]?.f || "";
           const name = nameCells.map(c => c.text).join(" ").trim();
           const nameY = nameCells.length ? nameCells.reduce((a, c) => a + c.y, 0) / nameCells.length : r.y;
-          const wk = p.weeks.map(w => {
-            const cs = cells.filter(c => center(c) >= w.lo && center(c) < w.hi);
+          const wk = p.weeks.map((w, wj) => {
+            const cs = [...(wj === 0 ? spilled : []), ...cells.filter(c => center(c) >= w.lo && center(c) < w.hi)];
             return { rep: cs.filter(c => center(c) < w.split).map(c => c.text).join(" ").trim(), wt: cs.filter(c => center(c) >= w.split).map(c => c.text).join(" ").trim(), all: cs.map(c => c.text).join(" ").trim() };
           });
-          return { y: r.y, nameY, name, wk, text: cells.map(c => c.text).join(" ").trim() };
+          return { y: r.y, nameY, name, nameFont, wk, cells, text: cells.map(c => c.text).join(" ").trim() };
         }).filter(Boolean);
         const nameItems = pg.items.filter(it => it.s.trim() && it.x >= p.left - 1 && it.x + it.w / 2 < p.nameEnd && it.y < hr.y - h);
         const hn = median(nameItems.map(it => it.h || h)) || h;
@@ -399,10 +414,12 @@
         const sections = []; let sec = { title: "", note: "", rir: [], rounds: [], lines: [] }; sections.push(sec);
         lines.forEach(l => {
           if (/^(exercise|exercises)?\s*((rep|reps|wt|weight)\s*)+$/i.test(l.text) || /^exercise$/i.test(l.text)) return;
-          if (SECTION_RE.test(l.text)) { sec = { title: l.text, note: "", rir: [], rounds: [], lines: [] }; sections.push(sec); return; }
+          const secCell = l.cells.find(c => SECTION_RE.test(c.text));
+          if (SECTION_RE.test(l.text) || (secCell && l.text.replace(secCell.text, "").trim().length <= 3)) { if (secCell) l.text = secCell.text; sec = { title: l.text, note: "", rir: [], rounds: [], lines: [] }; sections.push(sec); return; }
           if (/^warm[- ]?up\s*:/i.test(l.text)) { sec.note = l.text; return; }
           if (!l.name && l.wk.some(w => /^(rir|rpe)\b/i.test(w.all)) && l.wk.every(w => !w.all || /^(rir|rpe)\b/i.test(w.all))) { sec.rir = l.wk.map(w => w.all); return; }
-          if (!l.name && l.wk.some(w => ROUNDS_RE.test(w.all)) && l.wk.every(w => !w.all || ROUNDS_RE.test(w.all))) { sec.rounds = l.wk.map(w => { const m = w.all.match(ROUNDS_RE); return m ? n(m[1]) : 0; }); return; }
+          if (!l.name && l.wk.some(w => /^tempo\b/i.test(w.all)) && l.wk.every(w => !w.all || /^tempo\b/i.test(w.all))) { sec.tempo = l.wk.map(w => /n\/?a\s*$/i.test(w.all) ? "" : w.all.replace(/^tempo\s*:?\s*/i, "Tempo ")); return; }
+          if (!l.name && l.wk.some(w => ROUNDS_RE.test(w.all)) && l.wk.every(w => !w.all || ROUNDS_RE.test(w.all))) { sec.rounds = l.wk.map(w => { const m = w.all.match(ROUNDS_RE); return m ? n(m[1]) : 0; }); sec.roundsLabel = l.wk.map(w => w.all); return; }
           sec.lines.push(l);
         });
         sections.forEach((s, si) => {
@@ -410,18 +427,46 @@
           // Lines of one name sit about one line-height apart; separate names sit a whole row apart.
           s.lines.filter(l => l.name).forEach(l => {
             const g = groups[groups.length - 1];
-            if (g && g.lastY - l.nameY < hn * 1.55) { g.name += " " + l.name; g.ys.push(l.nameY); g.lastY = l.nameY; }
-            else groups.push({ name: l.name, ys: [l.nameY], lastY: l.nameY });
+            if (g && g.lastY - l.nameY < hn * 1.55) { g.lines.push(l); g.ys.push(l.nameY); g.lastY = l.nameY; }
+            else groups.push({ lines: [l], ys: [l.nameY], lastY: l.nameY });
           });
-          groups.forEach(g => g.y = (g.ys[0] + g.ys[g.ys.length - 1]) / 2);
+          groups.forEach(g => {
+            g.y = (g.ys[0] + g.ys[g.ys.length - 1]) / 2;
+            // Lines in another font (the red italic notes under a name) are notes; "Name: …" lines are athlete-specific changes.
+            const mainFont = g.lines[0].nameFont;
+            const nameLines = [], noteLines = [], alt = [];
+            g.lines.forEach((l, li) => {
+              const who = l.name.match(/^([A-Z][a-z]+)\s*:\s*(.+)$/);
+              if (who && li > 0) { if (!athlete || who[1].toLowerCase() === athlete.toLowerCase()) alt.push(`${who[1]}: ${who[2]}`); return; }
+              const joiner = /^(or|and|&|\+|\/)$/i.test(l.name.trim()) || /^(or|and|&|\+|\/)$/i.test((g.lines[li - 1]?.name || "").trim());
+              if (li > 0 && !joiner && mainFont && l.nameFont && l.nameFont !== mainFont) noteLines.push(l.name); else nameLines.push(l.name);
+            });
+            g.name = nameLines.join(" ");
+            g.extra = [...alt, ...(noteLines.length ? [noteLines.join(" ")] : [])];
+          });
           const data = s.lines.filter(l => l.wk.some(w => w.all));
           if (!groups.length) { data.forEach(l => skipped.push(l.text)); return; }
-          const assign = partition(data.map(l => l.y), groups.map(g => g.y));
+          const kind = l => l.wk.some(w => SETROW_RE.test(w.rep) || SETROW_RE.test(w.all)) ? "set" : l.wk.every(w => !w.all || /^(wt|weight)\b/i.test(w.all)) ? "wt" : "cell";
+          const assign = partition(data.map(l => l.y), groups.map(g => g.y), data.map(kind));
+          for (let gi = groups.length - 1; gi > 0; gi--) {
+            const mine = data.filter((_, di) => assign[di] === gi);
+            if (mine.every(l => kind(l) === "wt")) {
+              groups[gi - 1].name += " " + groups[gi].name; groups[gi - 1].extra.push(...groups[gi].extra);
+              data.forEach((_, di) => { if (assign[di] === gi) assign[di] = gi - 1; else if (assign[di] > gi) assign[di]--; });
+              groups.splice(gi, 1);
+            }
+          }
           groups.forEach((g, gi) => {
             const mine = data.filter((_, di) => assign[di] === gi);
             p.weeks.forEach((w, j) => {
               const item = coachItem(g.name, mine.map(l => l.wk[j]), s, j, si);
               if (!item) return;
+              if (g.extra.length) {
+                // An athlete-specific change ("Isaac: SSB Box") replaces how the lift is done, so it goes in the name.
+                item.alteration = g.extra.find(x => /^[A-Z][a-z]+: /.test(x)) || "";
+                if (item.alteration) item.name = `${item.name} (${item.alteration})`;
+                item.notes = [...g.extra.filter(x => x !== item.alteration), item.notes].filter(Boolean).join(" · ");
+              }
               const key = w.num || j + 1;
               byWeek[key] = byWeek[key] || { label: w.label, num: key, days: [] };
               let dayE = byWeek[key].days.find(d => d.panel === p.label);
@@ -431,21 +476,31 @@
           });
         });
       });
-      Object.values(byWeek).sort((a, b) => a.num - b.num).forEach(w => { if (!weeksOut.some(x => x.num === w.num)) weeksOut.push(w); });
+      Object.values(byWeek).sort((a, b) => a.num - b.num).forEach(w => { const ex = weeksOut.find(x => x.num === w.num); if (ex) ex.days.push(...w.days); else weeksOut.push(w); });
     });
     if (!found) return null;
     // "WK #5-7" names the weeks 5, 6, 7
     const pm = String(phase).match(/(\d+)\s*[-–]\s*(\d+)/);
     if (pm && n(pm[2]) - n(pm[1]) + 1 === weeksOut.length) weeksOut.forEach((w, i) => w.label = `Week ${n(pm[1]) + i}`);
-    return { weeks: weeksOut.filter(w => w.days.length), skipped, maxes, phase, cycle, layout: "panels" };
+    return { weeks: weeksOut.filter(w => w.days.length), skipped, maxes, phase, cycle, athlete, layout: "panels" };
   }
 
   // Splits data lines (top→bottom y values) into contiguous runs, one per name (by y), so each run sits around its name.
-  function partition(ys, centers) {
+  function partition(ys, centers, kinds = []) {
     const m = ys.length, k = centers.length;
     if (!m) return [];
     if (m < k) return ys.map(y => { let b = 0; centers.forEach((c, i) => { if (Math.abs(c - y) < Math.abs(centers[b] - y)) b = i; }); return b; });
-    const cost = (a, b, g) => { let s = 0; for (let i = a; i < b; i++) s += ys[i]; return Math.abs(s / (b - a) - centers[g]); };
+    const cost = (a, b, g) => {
+      let s = 0; for (let i = a; i < b; i++) s += ys[i];
+      let pen = 0;
+      if (kinds.length) {
+        const ks = kinds.slice(a, b);
+        if (ks.includes("set") && ks.includes("cell")) pen += 1e6;            // one exercise is either set rows or single cells
+        if (a > 0 && kinds[a - 1] === "set" && kinds[a] === "set") pen += 1e6; // never split a run of set rows
+        if (ks[0] === "wt") pen += 1e3;                                       // a WT: line belongs under its cell
+      }
+      return Math.abs(s / (b - a) - centers[g]) + pen;
+    };
     const INF = 1e18, dp = Array.from({ length: k + 1 }, () => new Array(m + 1).fill(INF)), from = Array.from({ length: k + 1 }, () => new Array(m + 1).fill(0));
     dp[0][0] = 0;
     for (let g = 1; g <= k; g++) for (let i = g; i <= m - (k - g); i++) for (let j = g - 1; j < i; j++) {
@@ -462,10 +517,12 @@
   function coachItem(rawName, cells, sec, j, si) {
     cells = cells.filter(c => c && c.all);
     if (!cells.length) return null;
-    const sets = []; const notes = []; let wtAll = "", each = false;
+    const sets = []; const notes = []; let wtAll = "", each = false, setCount = 0;
     cells.forEach(c => {
       const par = c.all.match(/\(([^)]*)\)/);
       if (par) { notes.push(/^\d+\s*s(ec)?$/i.test(par[1].trim()) ? `${par[1].trim()} tempo` : par[1].trim()); c = { rep: c.rep.replace(/\(.*?\)/, "").trim(), wt: c.wt.replace(/\(.*?\)/, "").trim(), all: c.all.replace(/\(.*?\)/, "").trim() }; }
+      const ns = c.all.match(/^(\d+)\s*(sets?|rounds?)$/i);
+      if (ns) { setCount = n(ns[1]); return; }
       const single = c.all.match(/^(\d+(?:-\d+)?)\s*(cal|cals|calories|m|yd|yds|sec|s|min|ft)$/i);
       if (single) { const u = single[2].toLowerCase(); sets.push({ reps: `${single[1]} ${/^cal/.test(u) ? "cal" : /^s/.test(u) ? "sec" : /^yd/.test(u) ? "yd" : u}`, pct: "", weight: "" }); return; }
       if (!c.rep && SETROW_RE.test(c.wt)) c = { rep: c.wt, wt: "", all: c.all };
@@ -485,10 +542,11 @@
       if (!v || /[-–]|ea|\+|[a-z]/i.test(wtAll)) notes.push(`Wt: ${wtAll}`);
     }
     if (!sets.length) sets.push({ reps: "", pct: "", weight: "" });
-    const rounds = (sec.rounds || [])[j];
-    if (rounds > 1 && sets.length === 1) { while (sets.length < rounds) sets.push({ ...sets[0] }); notes.unshift(`${rounds} rounds`); }
+    const rounds = (sec.rounds || [])[j] || setCount;
+    if (rounds > 1 && sets.length === 1) { while (sets.length < rounds) sets.push({ ...sets[0] }); notes.unshift(((sec.rounds || [])[j] && (sec.roundsLabel || [])[j]) || (setCount ? `${rounds} sets` : `${rounds} rounds`)); }
     const rir = sec.rir[j] || "";
     if (rir) notes.unshift(rir.toUpperCase().replace(/\s+/, " "));
+    if ((sec.tempo || [])[j]) notes.push(sec.tempo[j]);
     if (each) notes.push("each side");
     const { name } = splitLabel(rawName.replace(/\s+/g, " ").trim());
     return { name, raw: rawName.trim(), group: sec.title ? sec.title : "", section: sec.title, sectionNote: sec.note || "", sets, notes: [...new Set(notes)].join(" · "), src: cells.map(c => c.all).join(" / ") };
@@ -560,14 +618,54 @@
     for (let p = 1; p <= doc.numPages; p++) {
       const page = await doc.getPage(p);
       const tc = await page.getTextContent();
-      pages.push({ page: p, items: tc.items.filter(it => it.str != null).map(it => ({ s: it.str, x: it.transform[4], y: it.transform[5], w: it.width, h: it.height || Math.abs(it.transform[3]) || 8 })) });
+      pages.push({ page: p, items: tc.items.filter(it => it.str != null).map(it => ({ s: it.str, x: it.transform[4], y: it.transform[5], w: it.width, h: it.height || Math.abs(it.transform[3]) || 8, f: it.fontName || "" })) });
     }
     try { doc.destroy(); } catch (e) { }
     return pages;
   }
+  /* ---------- Sheets/Excel exports split a wide sheet across pages: put the pieces back together ---------- */
+  function stitchPages(pages) {
+    pages = pages.map(p => ({ ...p, items: p.items.filter(i => i.s && i.s.trim()), into: null, dx: 0, dy: 0 }));
+    const same = (a, b) => Math.abs(a - b) < 0.6;
+    // Right-hand pieces: text cut off at A's right edge starts again on B ("TEMP" … "TEMPO: N/A").
+    pages.forEach((B, bi) => {
+      if (!B.items.length) return;
+      for (let ai = 0; ai < bi; ai++) {
+        const A = pages[ai]; if (!A.items.length || A.into != null) continue;
+        const dxs = [];
+        A.items.forEach(a => B.items.forEach(b => { if (same(a.y, b.y) && a.s.length >= 1 && b.s.length > a.s.length && b.s.startsWith(a.s) && b.x >= 0) dxs.push(a.x - b.x); }));
+        const need = B.items.length <= 3 ? 1 : 2;
+        if (dxs.length < need) continue;
+        dxs.sort((x, y) => x - y);
+        const dx = dxs[Math.floor(dxs.length / 2)];
+        if (dxs.filter(d => Math.abs(d - dx) < 2).length < need || dx < 100) continue;
+        B.into = ai; B.dx = dx; break;
+      }
+    });
+    // Pieces below: a nearly empty page whose text sits at the very top continues the page before it.
+    pages.forEach((B, bi) => {
+      if (B.into != null || !bi || !B.items.length || B.items.length > 12 || !B.items.every(i => i.y > 760)) return;
+      let ai = bi - 1; while (ai > 0 && pages[ai].into != null) ai = pages[ai].into;
+      const A = pages[bi - 1].into != null ? pages[pages[bi - 1].into] : pages[bi - 1];
+      if (!A.items.length) return;
+      const minY = Math.min(...A.items.map(i => i.y));
+      B.into = pages.indexOf(A); B.dy = minY - 12 - Math.max(...B.items.map(i => i.y));
+    });
+    // Merge, resolving chains, and drop the cut-off copies of text.
+    const root = p => { let dx = 0, dy = 0, q = p; while (q.into != null) { dx += q.dx; dy += q.dy; q = pages[q.into]; } return { q, dx, dy }; };
+    const depth = p => { let d = 0, q = p; while (q.into != null) { d++; q = pages[q.into]; } return d; };
+    pages.slice().sort((a, b) => depth(b) - depth(a)).forEach(p => { if (p.into == null) return; const { q, dx, dy } = root(p);
+      let moved = p.items.map(i => ({ ...i, x: i.x + dx, y: i.y + dy })).filter(i => i.x + (i.w || 0) > 0 && !q.items.some(o => same(o.y, i.y) && Math.abs(o.x - i.x) < 1.5 && o.s === i.s));
+      // A piece below often repeats the row that was cut in half: keep only text the page doesn't already have.
+      if (dy) moved = moved.filter(i => !q.items.some(o => Math.abs(o.x - i.x) < 1.5 && o.y < 160 && (o.s.startsWith(i.s) || i.s.startsWith(o.s))));
+      q.items = q.items.filter(o => !moved.some(i => same(o.y, i.y) && Math.abs(o.x - i.x) < 1.5 && i.s.length > o.s.length && i.s.startsWith(o.s)));
+      q.items.push(...moved.filter(i => i.x - dx >= 0 || !p.dx));
+    });
+    return pages.filter(p => p.into == null && p.items.length).map(p => ({ page: p.page, items: p.items }));
+  }
   function pagesToRows(pages) { return pages.flatMap(p => itemsToRows(p.items)); }
   async function readPdf(data, pdfjs) {
-    const pages = await pdfItems(data, pdfjs);
+    const pages = stitchPages(await pdfItems(data, pdfjs));
     const rows = pagesToRows(pages);
     const charCount = pages.reduce((a, p) => a + p.items.reduce((b, it) => b + it.s.trim().length, 0), 0);
     const panels = parsePanels(pages);
@@ -575,6 +673,6 @@
     return { pages: pages.length, rows, charCount, ...res };
   }
 
-  const api = { schemeText, parseScheme, parsePanels, coachCell, partition, itemsToRows, pagesToRows, parsePrescription, parseTable, matchExercise, splitLabel, restSec, numList, pdfItems, readPdf, loadPdfjs };
+  const api = { stitchPages, schemeText, parseScheme, parsePanels, coachCell, partition, itemsToRows, pagesToRows, parsePrescription, parseTable, matchExercise, splitLabel, restSec, numList, pdfItems, readPdf, loadPdfjs };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.LLImport = api;
 })(typeof window !== "undefined" ? window : globalThis);
