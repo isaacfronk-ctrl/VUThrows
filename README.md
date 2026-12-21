@@ -27,3 +27,6 @@ Note: the Home Screen app keeps its own storage, separate from Safari. If your h
 
 ## Import your coach's workout PDF (13.2)
 Plan tab → **Import coach PDF** (or Settings). Pick the PDF your coach sent and LiftLog reads the table: day panels (Mon/Wed/Fri), Weeks 1–3, blocks, RIR targets, set-by-set reps and weights, and the training maxes in the header. You check and fix anything on one screen, then every day goes on your calendar as a coach lift. The coach's weights are used as written; blank weight boxes get LiftLog's suggestion from your last session. The PDF reader (pdf.js) ships inside the app, so it works offline. A scanned or photographed sheet has no text to read, so it needs the original PDF.
+
+## Themes (13.3)
+Settings → Theme: Dark, Light, Bears (navy and orange) or Valpo (Valparaiso brown and gold). The team colors live at the end of `styles.css`.

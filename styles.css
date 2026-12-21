@@ -533,3 +533,29 @@ button.card.ev-card { display: block !important; text-align: left; }
 .rehab-ex.done b { color: var(--muted); text-decoration: line-through; }
 .siflag { margin: 8px 0; padding: 8px 12px; border-radius: 12px; font-size: 14px; font-weight: 600; color: var(--warn); background: color-mix(in srgb, var(--warn) 13%, var(--surface)); border: 1px solid color-mix(in srgb, var(--warn) 35%, var(--line)); }
 .si-mini { font-style: normal; font-size: 11px; font-weight: 800; color: var(--warn); }
+
+/* ================= team themes (13.3) =================
+   --accent is tuned for text and icons on the dark background; --fill is the solid team color behind --accent-ink. */
+html[data-theme="bears"] { /* navy #0B162A, orange #C83803 */
+  --bg: #0b162a; --surface: #13213b; --surface2: #1c2d4c; --line: rgba(190,210,245,.11);
+  --text: #f5f7fb; --muted: #9dacc6; --accent: #ff7a45; --accent2: #c83803; --accent-ink: #fff; --fill: #c83803;
+  --good: #35c47b; --heat: #ff6a33; --warn: #ffc247; --bad: #ff6675; --throws: #a9c4f0;
+  --stripe: linear-gradient(90deg, #c83803 0 40%, #fff 40% 60%, #c83803 60%);
+  --hero: radial-gradient(120% 140% at 100% 0%, #a83206 0%, #3a2430 45%, #0b162a 100%); --hero-shadow: rgba(4,9,20,.5);
+}
+html[data-theme="valpo"] { /* brown #381E0E, gold #FFCC00 */
+  --bg: #1c0f07; --surface: #2c180c; --surface2: #3d2415; --line: rgba(255,226,170,.12);
+  --text: #fdf8ee; --muted: #c2aa92; --accent: #ffcc00; --accent2: #f0b800; --accent-ink: #2a1509; --fill: #ffcc00;
+  --good: #4cc983; --heat: #ff6b3d; --warn: #ff9f4a; --bad: #ff7468; --throws: #f3e2c4;
+  --stripe: linear-gradient(90deg, #ffcc00 0 40%, #fff 40% 60%, #ffcc00 60%);
+  --hero: radial-gradient(120% 140% at 100% 0%, #8a5a12 0%, #4a2812 45%, #24130a 100%); --hero-shadow: rgba(12,6,2,.5);
+}
+html:is([data-theme="bears"], [data-theme="valpo"]) :is(.chip.on, .seg button.on, .tabs.sm button.on, .mc.today span, .cell.today b, .max-badge) { background: var(--fill); color: var(--accent-ink); }
+html:is([data-theme="bears"], [data-theme="valpo"]) .btn.primary { background: var(--fill); color: var(--accent-ink); }
+html:is([data-theme="bears"], [data-theme="valpo"]) .card.hero::before { background: var(--stripe); }
+html:is([data-theme="bears"], [data-theme="valpo"]) .ex-hero { background: var(--hero); box-shadow: 0 14px 34px var(--hero-shadow); }
+html:is([data-theme="bears"], [data-theme="valpo"]) .tile:is(.h-blue, .h-orange) { --h: var(--accent); }
+html:is([data-theme="bears"], [data-theme="valpo"]) .tile.h-violet { --h: var(--throws); }
+html:is([data-theme="bears"], [data-theme="valpo"]) .card.coach { border-left-color: var(--throws); }
+html:is([data-theme="bears"], [data-theme="valpo"]) .tip-card:not(.good, .warn, .bad) { background: color-mix(in srgb, var(--throws) 10%, var(--surface)); border-color: color-mix(in srgb, var(--throws) 28%, var(--line)); }
+html:is([data-theme="bears"], [data-theme="valpo"]) .tip-card:not(.good, .warn, .bad) b { color: var(--throws); }

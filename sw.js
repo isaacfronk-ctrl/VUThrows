@@ -1,5 +1,5 @@
 // LiftLog service worker: caches the app so it opens instantly and works offline.
-const CACHE = "liftlog-v13.2.4";
+const CACHE = "liftlog-v13.3";
 const SHELL = ["./", "./index.html", "./styles.css", "./app.js", "./data.js", "./manifest.json", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png",
   "./importer.js", "./coach-import.js", "./vendor/pdfjs/pdf.min.mjs", "./vendor/pdfjs/pdf.worker.min.mjs"];
 
