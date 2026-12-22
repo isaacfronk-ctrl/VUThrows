@@ -233,6 +233,34 @@
     if (e.target.id === "coachStart" && M) { syncReview(); renderReview(); }
     if ((e.target.dataset?.ci === "day" || e.target.dataset?.ci === "date") && M) { syncReview(); renderReview(); }
   });
+  // Fill in coach weights that an earlier import left blank, from the ready-made sheet for the same days.
+  // Only empty targets on workouts and on unlogged sets of a workout in progress are touched; logged sets never change.
+  setTimeout(async () => {
+    try {
+      const S = L.state;
+      const coach = S.custom.workouts.filter(w => w.coach && w.date && (w.items || []).some(it => (it.scheme || []).some(x => !num(x.weight))));
+      if (!coach.length) return;
+      const list = await (await fetch("./coach/index.json", { cache: "no-cache" })).json();
+      let filled = 0;
+      for (const entry of list) {
+        const sheet = await (await fetch("./" + entry.file, { cache: "no-cache" })).json();
+        sheet.weeks.forEach(wk => wk.days.forEach(d => {
+          const w = coach.find(x => x.date === d.date); if (!w) return;
+          const norm = v => keyOf(v).replace(/\s*\(.*\)\s*/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
+          w.items.forEach((it, ii) => {
+            const src = d.items.find(x => norm(x.name) === norm(it.name) || norm(x.name).startsWith(norm(it.name)) || norm(it.name).startsWith(norm(x.name))) || (d.items.length === w.items.length ? d.items[ii] : null);
+            if (!src || !Array.isArray(it.scheme)) return;
+            it.scheme.forEach((x, si) => { const sw = num(src.sets?.[si]?.weight); if (!num(x.weight) && sw) { x.weight = sw; filled++; } });
+            if (S.draft && S.draft.workoutId === w.id) {
+              const ex = S.draft.exercises.find(e => keyOf(e.name) === keyOf(it.name));
+              ex && ex.sets.filter(t => t.type === "work").forEach((t, si) => { const sw = num(it.scheme[si]?.weight); if (sw && !t.done && !num(t.w)) { t.w = t.tw = sw; } });
+            }
+          });
+        }));
+      }
+      if (filled) { L.save(true); L.render(); L.toast(`Filled in ${filled} coach weights.`, 4000); }
+    } catch (e) { console.warn(e); }
+  }, 1500);
   // Warm the PDF reader into the offline cache once the app is idle.
   setTimeout(() => { if (navigator.onLine) fetch("./vendor/pdfjs/pdf.worker.min.mjs").catch(() => { }); }, 8000);
 })();

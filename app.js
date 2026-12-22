@@ -5,7 +5,7 @@
   const D = window.LL_DATA;
   const KEY = "liftlog_v12";
   const OLD_KEYS = ["liftlog_v2_data", "liftlog_data_v1"];
-  const VERSION = "13.3";
+  const VERSION = "13.3.1";
 
   /* ---------- small utilities ---------- */
   const $ = (s, r = document) => r.querySelector(s);
@@ -462,7 +462,10 @@
     return `<ul class="preview">${w.items.map((it, i) => {
       const p = Array.isArray(it.scheme) && it.scheme.length ? { w: num(it.scheme[0].weight) || "" } : prescribe(it.name, it.reps, { phase: ph, readiness: rd, pct: it.pct, date });
       const sets = kindOf(it.name, it.reps) === "load" && ph ? Math.max(1, Math.round(it.sets * ph.sets)) : it.sets;
-      return `<li><span><i class="lbl">${labels[i]}</i>${esc(it.name)}${siFlag(it.name) ? ` <em class="si-mini">⚠ SI</em>` : ""}</span><b>${sets}×${esc(it.reps)}${p.w ? ` · ${p.w}` : ""}</b></li>`;
+      // Coach sheets give a weight for each set: show them all (345 / 355 / 370), not just the first.
+      const ws = Array.isArray(it.scheme) ? it.scheme.map(x => num(x.weight)).filter(Boolean) : [];
+      const load = ws.length > 1 ? ` · ${ws.join(" / ")}` : p.w ? ` · ${p.w}` : "";
+      return `<li><span><i class="lbl">${labels[i]}</i>${esc(it.name)}${siFlag(it.name) ? ` <em class="si-mini">⚠ SI</em>` : ""}</span><b>${sets}×${esc(it.reps)}${load}</b></li>`;
     }).join("")}</ul>`;
   }
 
